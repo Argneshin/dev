@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Worker name: also the first part of your free address (NAME.ACCOUNT.workers.dev)
-  "name": "aslicode",
+  "name": "dev",
   "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
   // Keep variables that were set in the Cloudflare dashboard
