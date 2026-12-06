@@ -1,6 +1,6 @@
 # SEO / GEO and keyword coverage
 
-Last updated: November 30, 2026. Source of truth: [`src/lexicon.js`](../src/lexicon.js), [`site.config.js`](../site.config.js) and the route code in [`src/worker.js`](../src/worker.js).
+Last updated: December 6, 2026. Source of truth: [`src/lexicon.js`](../src/lexicon.js), [`site.config.js`](../site.config.js) and the route code in [`src/worker.js`](../src/worker.js).
 
 This document records what the site actually ships for search engines and answer engines. It is a coverage and implementation document, not a ranking report.
 
@@ -23,7 +23,7 @@ The lexicon has **5 entities** and **17 topic groups**. Together with the entity
 
 | # | Category | Where it lives | Terms |
 |---|---|---|---|
-| 1 | DevParsi and its written forms | entity `aslicode` | see [keywords.md](keywords.md#aslicode-اصلی-کد) |
+| 1 | DevParsi and its written forms | entity `devparsi` | see [keywords.md](keywords.md#entities) |
 | 2 | Gamaj / گمج | entity `gamaj` | see [keywords.md](keywords.md#gamaj-گمج) |
 | 3 | Arshia Mohebi / عرشیا محبی | entity `arshia` | see [keywords.md](keywords.md#arshia-mohebi-عرشیا-محبی) |
 | 4 | Argneshin / ارگنشین | entity `argneshin` | see [keywords.md](keywords.md#argneshin-ارگنشین) |
@@ -40,13 +40,13 @@ The lexicon has **5 entities** and **17 topic groups**. Together with the entity
 | 15 | Databases | group 10 | 31 |
 | 16 | Security and optimization | group 11 | 42 |
 | 17 | DevOps and infrastructure | group 12 | 39 |
-| 18 | Question phrases | group 13 | 53 |
+| 18 | Question phrases | group 13 | 51 |
 | 19 | Name plus specialty | group 14 | 40 |
 | 20 | Semantic concepts and entities | group 16 | 35 |
-| 21 | Synonyms and alternate spellings | group 15 | 30 |
+| 21 | Synonyms and alternate spellings | group 15 | 28 |
 | 22 | General search words | group 17 | 42 |
 
-Total: **1,224 unique terms** (773 group entries + 471 entity spellings, deduplicated). The full list, group by group, is in [keywords.md](keywords.md) and [keywords.fa.md](keywords.fa.md); the live list is `/keywords.txt`, `/entities` and `/entities.md`.
+Total: **1,157 unique terms** (769 group entries + 407 entity spellings, deduplicated). The full list, group by group, is in [keywords.md](keywords.md) and [keywords.fa.md](keywords.fa.md); the live list is `/keywords.txt`, `/entities` and `/entities.md`.
 
 The terms are used in visible copy, headings, the entity page, structured data, `llms.txt`, `index.md`, the sitemap and the machine-readable files. There is no hidden keyword text, no cloaking and no doorway page, and no ranking is claimed.
 

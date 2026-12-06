@@ -5013,8 +5013,8 @@ async function handleShopMarkdown(url, env) {
 // ── /entities, /entities.md and /keywords.txt ───────────────────────────────
 // The site is found under several written forms of the same five names, plus the
 // topics the work is about. This page states them openly, one section per entity
-// and one per topic group, so a reader (or an answer engine) can tell that
-// "اسلی کد", "Asli Code" and "DevParsi" are one identity and not five people.
+// and one per topic group, so a reader (or an answer engine) can tell that every
+// spelling in site.config.js names one person and not five.
 function entLabel(obj, lang) { return tr(obj, lang) || tr(obj, "en") || ""; }
 function entSpellings(e) {
   return e.terms.filter((t) => t !== e.name.fa && t !== e.name.en);

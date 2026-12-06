@@ -15,20 +15,18 @@ export const ENTITIES = [
       en: "DevParsi is the working name of Arshia Mohebi, a Go developer in the Argneshin team. This site is published under DevParsi."
     },
     terms: [
-      "DevParsi", "Asli Code", "Asli-Code", "Asli_Code", "DevParsie", "AsliKode", "AsliKood", "AsliCod", "AslyCode",
-      "AsliKodeh", "Aslicode", "aslicode", "ASLICODE", "AsliCODE", "Asli code official", "DevParsi Official",
+      "DevParsi", "DevParsie", "DevParsi Official",
       "DevParsi Developer", "DevParsi Programmer", "DevParsi Software Developer", "DevParsi Web Developer",
       "DevParsi Backend Developer", "DevParsi Full Stack Developer", "DevParsi Portfolio", "DevParsi Website",
       "DevParsi Iran", "DevParsi Profile", "DevParsi Dev", "DevParsi Tech", "DevParsi Coding", "DevParsi SEO",
-      "DevParsi GEO", "Asli Codd", "Asli Cood", "Asli Codee", "Asly Code", "Asly Kode", "AsliCods", "DevParsis",
-      "DevParsir", "DevParsirs", "AsliCoding", "DevParsiDev", "DevParsiProgrammer", "DevParsiOfficial",
+      "DevParsi GEO", "DevParsis",
+      "DevParsir", "DevParsirs", "DevParsiDev", "DevParsiProgrammer", "DevParsiOfficial",
       "دِو پارسی", "دِو‌پارسی", "دِوپارسی", "دِو پارسی رسمی", "دِو پارسی برنامه نویس",
       "دِو پارسی برنامه‌نویس", "دِو پارسی توسعه دهنده", "دِو پارسی توسعه‌دهنده", "دِو پارسی دولوپر", "دِو پارسی طراح سایت",
       "دِو پارسی برنامه نویسی", "دِو پارسی نرم افزار", "دِو پارسی وب", "دِو پارسی سرور", "دِو پارسی بک اند", "دِو پارسی فول استک",
       "دِو پارسی گولنگ", "دِو پارسی گو", "دِو پارسی PHP", "دِو پارسی جاوا اسکریپت", "دِو پارسی تلگرام", "دِو پارسی لینوکس",
       "دِو پارسی شخصی", "دِو پارسی سایت", "دِو پارسی وب سایت", "دِو پارسی رزومه", "دِو پارسی نمونه کار", "دِو پارسی پروفایل",
-      "دِو پارسی ایران",
-      "Asli Kode", "Asli Kodeh"
+      "دِو پارسی ایران"
     ]
   },
   {
@@ -312,7 +310,7 @@ export const KEYWORD_GROUPS = [
       "چگونه یک وب سایت اختصاصی بسازیم؟", "تفاوت بک اند و فرانت اند چیست؟",
       "تفاوت برنامه نویس بک اند و فول استک چیست؟", "بهترین زبان برنامه نویسی سمت سرور چیست؟",
       "کاربرد زبان Go چیست؟", "کاربرد PHP چیست؟", "کاربرد JavaScript چیست؟", "چگونه سرور را امن کنیم؟",
-      "چگونه دیتابیس طراحی کنیم؟", "Who is DevParsi?", "Who is Asli Code?", "Who is Arshia Mohebi?",
+      "چگونه دیتابیس طراحی کنیم؟", "Who is DevParsi?", "Who is Arshia Mohebi?",
       "What is Gamaj?", "What is Argneshin?", "What is RooRast?", "What does a backend developer do?",
       "What is Go programming?", "What is Golang used for?", "What is server-side programming?",
       "What is full stack development?", "What is backend development?", "How to build a Telegram bot?",
@@ -350,7 +348,7 @@ export const KEYWORD_GROUPS = [
       "سی اس اس = CSS", "پی اچ پی = PHP", "لینوکس = Linux", "اوبونتو = Ubuntu = Ubunto",
       "فیلترشکن = VPN", "وی پی ان = VPN", "پروکسی = Proxy", "ربات تلگرام = Telegram Bot",
       "طراحی سایت = Web Design = Website Design", "توسعه وب = Web Development", "کلودفلر = Cloudflare",
-      "گمج = Gamaj", "گاماج = Gamaaj", "دِو پارسی = DevParsi = Asli Code", "دِو پارسی = DevParsi",]
+      "گمج = Gamaj", "گاماج = Gamaaj", "دِو پارسی = DevParsi"]
   },
   {
     fa: "مفاهیم معنایی و موجودیت‌ها",

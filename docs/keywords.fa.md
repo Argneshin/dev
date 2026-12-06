@@ -2,13 +2,13 @@
 
 # کلیدواژه‌ها و پوشش موجودیت‌ها
 
-آخرین به‌روزرسانی: ۹ آذر ۱۴۰۵ (۳۰ نوامبر ۲۰۲۶). منبع اصلی: [`src/lexicon.js`](../src/lexicon.js).
+آخرین به‌روزرسانی: ۱۵ آذر ۱۴۰۵ (۶ دسامبر ۲۰۲۶). منبع اصلی: [`src/lexicon.js`](../src/lexicon.js).
 
 این فایل ثبت می‌کند سایت با چه کلماتی کار می‌کند و دقیقاً چه کاری رویشان انجام شده. این یک سند پوشش است، نه گزارش رتبه.
 
 ## خلاصهٔ کوتاه و صادقانه
 
-- **1200 کلمهٔ یکتا** در یک فایل تعریف شده‌اند: **17 گروه موضوعی** و **5 موجودیت** (771 ورودی گروهی و 429 شکل نوشتاری موجودیت؛ بعد از حذف تکراری‌ها 1200 یکتا).
+- **1157 کلمهٔ یکتا** در یک فایل تعریف شده‌اند: **17 گروه موضوعی** و **5 موجودیت** (769 ورودی گروهی و 407 شکل نوشتاری موجودیت؛ بعد از حذف تکراری‌ها 1157 یکتا).
 - این کلمه‌ها در متن دیده‌شدنی، صفحهٔ موجودیت‌ها، داده ساختاریافته (JSON-LD از نوع `DefinedTerm` و `knowsAbout`)، فایل `/keywords.txt`، `/entities.md`، `llms.txt`، `index.md` و سایت‌مپ استفاده می‌شوند.
 - **هیچ رتبه‌ای ادعا نمی‌شود.** پوشش سرچ کنسول، دادهٔ Bing Webmaster، حضور در ora.ai، بک‌لینک و اشارهٔ سایت‌های دیگر در این محیط اندازه‌گیری نشده و هیچ‌جای این ریپو وعده داده نمی‌شود.
 - گوگل خودش گفته تگ `meta keywords` عامل رتبه نیست. این تگ برای کامل بودن ساخته می‌شود؛ کار اصلی، محتوای دیده‌شدنی، شفافیت موجودیت و داده ساختاریافته است.
@@ -36,30 +36,30 @@
 
 | مورد | تعداد |
 |---|---|
-| کلمهٔ یکتا | 1200 |
+| کلمهٔ یکتا | 1157 |
 | گروه موضوعی | 17 |
 | موجودیت | 5 |
-| ورودی داخل گروه‌ها | 771 |
-| شکل‌های نام داخل موجودیت‌ها | 429 |
+| ورودی داخل گروه‌ها | 769 |
+| شکل‌های نام داخل موجودیت‌ها | 407 |
 
 ## موجودیت‌ها
 
 | موجودیت | نقش | شکل‌های نوشتاری |
 |---|---|---|
-| اصلی کد | نام کاری | 75 |
+| دِو پارسی | نام کاری | 53 |
 | عرشیا محبی | برنامه‌نویس | 76 |
 | گمج | نام آنلاین | 144 |
 | ارگنشین | تیم | 67 |
 | روراست | پلتفرم | 67 |
 
-### اصلی کد (DevParsi)
+### دِو پارسی (DevParsi)
 
 **نقش:** نام کاری  
 **نوع:** `DefinedTerm`
 
 DevParsi نام کاری عرشیا محبی است؛ برنامه‌نویس Go و عضو تیم Argneshin. همین سایت با نام DevParsi منتشر می‌شود.
 
-**کلمه‌ها (75):** DevParsi · Asli Code · Asli-Code · Asli_Code · DevParsie · AsliKode · AsliKood · AsliCod · AslyCode · AsliKodeh · Aslicode · aslicode · ASLICODE · AsliCODE · Asli code official · DevParsi Official · DevParsi Developer · DevParsi Programmer · DevParsi Software Developer · DevParsi Web Developer · DevParsi Backend Developer · DevParsi Full Stack Developer · DevParsi Portfolio · DevParsi Website · DevParsi Iran · DevParsi Profile · DevParsi Dev · DevParsi Tech · DevParsi Coding · DevParsi SEO · DevParsi GEO · Asli Codd · Asli Cood · Asli Codee · Asly Code · Asly Kode · AsliCods · DevParsis · DevParsir · DevParsirs · AsliCoding · DevParsiDev · DevParsiProgrammer · DevParsiOfficial · اصلی کد · اصلی‌کد · اصلیکد · اصلی کُد · اصلی کود · اصلی‌کود · اصلی کد رسمی · اصلی کد برنامه نویس · اصلی کد برنامه‌نویس · اصلی کد توسعه دهنده · اصلی کد توسعه‌دهنده · اصلی کد دولوپر · اصلی کد طراح سایت · اصلی کد برنامه نویسی · اصلی کد نرم افزار · اصلی کد وب · اصلی کد سرور · اصلی کد بک اند · اصلی کد فول استک · اصلی کد گولنگ · اصلی کد گو · اصلی کد PHP · اصلی کد جاوا اسکریپت · اصلی کد تلگرام · اصلی کد لینوکس · اصلی کد شخصی · اصلی کد سایت · اصلی کد وب سایت · اصلی کد رزومه · اصلی کد نمونه کار · اصلی کد پروفایل · اصلی کد ایران · اصلی کات · اصلی کدینگ · آصلی کد · اسلی کد · اسلی‌کد · اسلی کود · اسلی‌کود · اسلیکد · اسلی کد رسمی · اسلی کد برنامه نویس · اسلی کد دولوپر · اسلی کد سایت · اسلی کد وب · اسلی کد سرور · اسلی کد برنامه نویسی · اسلی کد گولنگ · اسلی کد گو · اسلی کد نرم افزار · اسلی کد شخصی · اسلی کود برنامه نویس · اسلی کود دولوپر · اسلی کود رسمی · آسلی کد · آسلی‌کد · آسلیکد · آسلی کود · آسلی کود رسمی · آسلی کد برنامه نویس · آسلی کد توسعه دهنده · آسلی کد وب · آسلی کد سرور · آسلی کدینگ · آسلی کد دولوپر · آسلی کد شخصی · اصلی‌کود · اصلی کود برنامه نویس · اصلی کود توسعه دهنده · اصلی کود سایت · اصلی کود رسمی · Asli Kode · Asli Kodeh
+**کلمه‌ها (53):** DevParsi · DevParsie · DevParsi Official · DevParsi Developer · DevParsi Programmer · DevParsi Software Developer · DevParsi Web Developer · DevParsi Backend Developer · DevParsi Full Stack Developer · DevParsi Portfolio · DevParsi Website · DevParsi Iran · DevParsi Profile · DevParsi Dev · DevParsi Tech · DevParsi Coding · DevParsi SEO · DevParsi GEO · DevParsis · DevParsir · DevParsirs · DevParsiDev · DevParsiProgrammer · DevParsiOfficial · دِو پارسی · دِو‌پارسی · دِوپارسی · دِو پارسی رسمی · دِو پارسی برنامه نویس · دِو پارسی برنامه‌نویس · دِو پارسی توسعه دهنده · دِو پارسی توسعه‌دهنده · دِو پارسی دولوپر · دِو پارسی طراح سایت · دِو پارسی برنامه نویسی · دِو پارسی نرم افزار · دِو پارسی وب · دِو پارسی سرور · دِو پارسی بک اند · دِو پارسی فول استک · دِو پارسی گولنگ · دِو پارسی گو · دِو پارسی PHP · دِو پارسی جاوا اسکریپت · دِو پارسی تلگرام · دِو پارسی لینوکس · دِو پارسی شخصی · دِو پارسی سایت · دِو پارسی وب سایت · دِو پارسی رزومه · دِو پارسی نمونه کار · دِو پارسی پروفایل · دِو پارسی ایران
 
 ### عرشیا محبی (Arshia Mohebi)
 
@@ -113,9 +113,9 @@ Argneshin تیمی است که عرشیا محبی در آن کار می‌کن�
 | 10 | دیتابیس | Databases | 31 |
 | 11 | امنیت و بهینه‌سازی | Security and performance | 42 |
 | 12 | DevOps و زیرساخت | DevOps and infrastructure | 39 |
-| 13 | عبارت‌های پرسشی | Question phrases | 53 |
+| 13 | عبارت‌های پرسشی | Question phrases | 51 |
 | 14 | نام و تخصص | Name plus specialty | 40 |
-| 15 | مترادف‌ها و شکل‌های نوشتاری | Synonyms and alternate spellings | 30 |
+| 15 | مترادف‌ها و شکل‌های نوشتاری | Synonyms and alternate spellings | 28 |
 | 16 | مفاهیم معنایی و موجودیت‌ها | Semantic concepts and entities | 35 |
 | 17 | کلمات عمومی جست‌وجو | General search words | 42 |
 
@@ -169,15 +169,15 @@ Argneshin تیمی است که عرشیا محبی در آن کار می‌کن�
 
 ### 13. عبارت‌های پرسشی — Question phrases
 
-**کلمه‌ها (53):** DevParsi کیست؟ · اصلی کد کیست؟ · اسلی کد کیست؟ · عرشیا محبی کیست؟ · آرشیا محبی کیست؟ · گمج چیست؟ · گاماج چیست؟ · Argneshin چیست؟ · ارگنشین چیست؟ · RooRast چیست؟ · روراست چیست؟ · برنامه نویس بک اند کیست؟ · برنامه نویس گو چه کسی است؟ · برنامه نویس گولنگ چه کسی است؟ · برنامه نویس سرور چه کاری انجام می دهد؟ · برنامه نویس فول استک کیست؟ · برنامه نویس ربات تلگرام چه می کند؟ · توسعه دهنده نرم افزار چه تخصص هایی دارد؟ · چگونه برنامه نویسی Go را یاد بگیریم؟ · چگونه سرور لینوکس راه اندازی کنیم؟ · چگونه ربات تلگرام بسازیم؟ · چگونه API طراحی کنیم؟ · چگونه پنل VPN طراحی کنیم؟ · چگونه یک وب سایت اختصاصی بسازیم؟ · تفاوت بک اند و فرانت اند چیست؟ · تفاوت برنامه نویس بک اند و فول استک چیست؟ · بهترین زبان برنامه نویسی سمت سرور چیست؟ · کاربرد زبان Go چیست؟ · کاربرد PHP چیست؟ · کاربرد JavaScript چیست؟ · چگونه سرور را امن کنیم؟ · چگونه دیتابیس طراحی کنیم؟ · Who is DevParsi? · Who is Asli Code? · Who is Arshia Mohebi? · What is Gamaj? · What is Argneshin? · What is RooRast? · What does a backend developer do? · What is Go programming? · What is Golang used for? · What is server-side programming? · What is full stack development? · What is backend development? · How to build a Telegram bot? · How to develop a VPN panel? · How to manage a Linux server? · How to develop a REST API? · How to build a custom website? · What is the difference between backend and frontend? · What is the best backend programming language? · How to secure a Linux server? · How to optimize a database?
+**کلمه‌ها (51):** DevParsi کیست؟ · دِو پارسی کیست؟ · عرشیا محبی کیست؟ · آرشیا محبی کیست؟ · گمج چیست؟ · گاماج چیست؟ · Argneshin چیست؟ · ارگنشین چیست؟ · RooRast چیست؟ · روراست چیست؟ · برنامه نویس بک اند کیست؟ · برنامه نویس گو چه کسی است؟ · برنامه نویس گولنگ چه کسی است؟ · برنامه نویس سرور چه کاری انجام می دهد؟ · برنامه نویس فول استک کیست؟ · برنامه نویس ربات تلگرام چه می کند؟ · توسعه دهنده نرم افزار چه تخصص هایی دارد؟ · چگونه برنامه نویسی Go را یاد بگیریم؟ · چگونه سرور لینوکس راه اندازی کنیم؟ · چگونه ربات تلگرام بسازیم؟ · چگونه API طراحی کنیم؟ · چگونه پنل VPN طراحی کنیم؟ · چگونه یک وب سایت اختصاصی بسازیم؟ · تفاوت بک اند و فرانت اند چیست؟ · تفاوت برنامه نویس بک اند و فول استک چیست؟ · بهترین زبان برنامه نویسی سمت سرور چیست؟ · کاربرد زبان Go چیست؟ · کاربرد PHP چیست؟ · کاربرد JavaScript چیست؟ · چگونه سرور را امن کنیم؟ · چگونه دیتابیس طراحی کنیم؟ · Who is DevParsi? · Who is Arshia Mohebi? · What is Gamaj? · What is Argneshin? · What is RooRast? · What does a backend developer do? · What is Go programming? · What is Golang used for? · What is server-side programming? · What is full stack development? · What is backend development? · How to build a Telegram bot? · How to develop a VPN panel? · How to manage a Linux server? · How to develop a REST API? · How to build a custom website? · What is the difference between backend and frontend? · What is the best backend programming language? · How to secure a Linux server? · How to optimize a database?
 
 ### 14. نام و تخصص — Name plus specialty
 
-**کلمه‌ها (40):** DevParsi Developer · DevParsi Programmer · DevParsi Software Engineer · DevParsi Backend Developer · DevParsi Full Stack Developer · DevParsi Go Developer · DevParsi Golang Developer · DevParsi PHP Developer · DevParsi JavaScript Developer · DevParsi Web Developer · DevParsi Server Developer · DevParsi Linux Developer · DevParsi Telegram Bot Developer · DevParsi Software Programming · DevParsi Web Programming · DevParsi Backend Programming · DevParsi Server Programming · DevParsi Portfolio · DevParsi Resume · DevParsi Profile · اصلی کد برنامه نویس · اصلی کد توسعه دهنده نرم افزار · اصلی کد برنامه نویس بک اند · اصلی کد برنامه نویس فول استک · اصلی کد برنامه نویس گو · اصلی کد برنامه نویس گولنگ · اصلی کد برنامه نویس PHP · اصلی کد برنامه نویس جاوا اسکریپت · اصلی کد توسعه دهنده وب · اصلی کد برنامه نویس سرور · اصلی کد توسعه دهنده لینوکس · اصلی کد برنامه نویس ربات تلگرام · اصلی کد مهندس نرم افزار · اصلی کد رزومه برنامه نویسی · اصلی کد نمونه کار برنامه نویسی · عرشیا محبی برنامه نویس گو · عرشیا محبی برنامه نویس بک اند · عرشیا محبی توسعه دهنده نرم افزار · عرشیا محبی برنامه نویس سرور · عرشیا محبی توسعه دهنده وب
+**کلمه‌ها (40):** DevParsi Developer · DevParsi Programmer · DevParsi Software Engineer · DevParsi Backend Developer · DevParsi Full Stack Developer · DevParsi Go Developer · DevParsi Golang Developer · DevParsi PHP Developer · DevParsi JavaScript Developer · DevParsi Web Developer · DevParsi Server Developer · DevParsi Linux Developer · DevParsi Telegram Bot Developer · DevParsi Software Programming · DevParsi Web Programming · DevParsi Backend Programming · DevParsi Server Programming · DevParsi Portfolio · DevParsi Resume · DevParsi Profile · دِو پارسی برنامه نویس · دِو پارسی توسعه دهنده نرم افزار · دِو پارسی برنامه نویس بک اند · دِو پارسی برنامه نویس فول استک · دِو پارسی برنامه نویس گو · دِو پارسی برنامه نویس گولنگ · دِو پارسی برنامه نویس PHP · دِو پارسی برنامه نویس جاوا اسکریپت · دِو پارسی توسعه دهنده وب · دِو پارسی برنامه نویس سرور · دِو پارسی توسعه دهنده لینوکس · دِو پارسی برنامه نویس ربات تلگرام · دِو پارسی مهندس نرم افزار · دِو پارسی رزومه برنامه نویسی · دِو پارسی نمونه کار برنامه نویسی · عرشیا محبی برنامه نویس گو · عرشیا محبی برنامه نویس بک اند · عرشیا محبی توسعه دهنده نرم افزار · عرشیا محبی برنامه نویس سرور · عرشیا محبی توسعه دهنده وب
 
 ### 15. مترادف‌ها و شکل‌های نوشتاری — Synonyms and alternate spellings
 
-**کلمه‌ها (30):** برنامه نویس = Programmer = Coder · توسعه دهنده = Developer = Dev · مهندس نرم افزار = Software Engineer · برنامه نویسی = Programming = Coding · بک اند = Backend = Back-End · فرانت اند = Frontend = Front-End · فول استک = Full Stack = Fullstack · سرور = Server · سرور مجازی = VPS = Virtual Private Server · سرور اختصاصی = Dedicated Server · پایگاه داده = Database = دیتابیس · زبان گو = Go = Golang = GoLang · جاوا اسکریپت = JavaScript = JS · اچ تی ام ال = HTML · سی اس اس = CSS · پی اچ پی = PHP · لینوکس = Linux · اوبونتو = Ubuntu = Ubunto · فیلترشکن = VPN · وی پی ان = VPN · پروکسی = Proxy · ربات تلگرام = Telegram Bot · طراحی سایت = Web Design = Website Design · توسعه وب = Web Development · کلودفلر = Cloudflare · گمج = Gamaj · گاماج = Gamaaj · اصلی کد = DevParsi = Asli Code · اسلی کد = DevParsi · آسلی کد = DevParsi
+**کلمه‌ها (28):** برنامه نویس = Programmer = Coder · توسعه دهنده = Developer = Dev · مهندس نرم افزار = Software Engineer · برنامه نویسی = Programming = Coding · بک اند = Backend = Back-End · فرانت اند = Frontend = Front-End · فول استک = Full Stack = Fullstack · سرور = Server · سرور مجازی = VPS = Virtual Private Server · سرور اختصاصی = Dedicated Server · پایگاه داده = Database = دیتابیس · زبان گو = Go = Golang = GoLang · جاوا اسکریپت = JavaScript = JS · اچ تی ام ال = HTML · سی اس اس = CSS · پی اچ پی = PHP · لینوکس = Linux · اوبونتو = Ubuntu = Ubunto · فیلترشکن = VPN · وی پی ان = VPN · پروکسی = Proxy · ربات تلگرام = Telegram Bot · طراحی سایت = Web Design = Website Design · توسعه وب = Web Development · کلودفلر = Cloudflare · گمج = Gamaj · گاماج = Gamaaj · دِو پارسی = DevParsi
 
 ### 16. مفاهیم معنایی و موجودیت‌ها — Semantic concepts and entities
 
