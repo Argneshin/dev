@@ -77,23 +77,23 @@
 </head>
 <body class="{{off}}">
   <a class="skip" href="#main" data-i18n="skipToContent">{{skip}}</a>
-  <canvas id="kinetic-grid"></canvas>
+  <canvas id="kinetic-grid" aria-hidden="true"></canvas>
 
   <button type="button" class="ach-btn" id="achBtn" aria-label="Achievements" aria-haspopup="dialog" data-i18n-aria="achTitle">
     <svg viewBox="0 0 46 46"><circle class="trk" cx="23" cy="23" r="20"/><circle class="prg" id="achPrg" cx="23" cy="23" r="20"/></svg>
     <span>🏆</span>
   </button>
 
+  <main id="main" tabindex="-1">
   <div class="lang" role="group" aria-label="Language" data-i18n-aria="langGroup">
     <button type="button" data-set-lang="fa" aria-pressed="true">FA</button>
     <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
   </div>
 
-  <main id="main" tabindex="-1">
     <div class="side">
     <div class="profile">
       <div class="mark-wrap">
-        <img src="/logo.png" alt="{{name}}" width="320" height="320" decoding="async" />
+        <img src="/logo.png" alt="{{name}}" width="320" height="320" decoding="async" fetchpriority="high" />
       </div>
       <h1>{{name}}</h1>
       <p class="tagline pending" id="tagline">{{tagline}}<span class="cursor"></span></p>
@@ -165,7 +165,7 @@
             <b id="dcur">0</b><span> / </span><b id="dgoal">0</b> <em data-i18n="toman">{{currency}}</em>
           </div>
         </div>
-        <div class="tank" id="tank" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+        <div class="tank" id="tank" role="progressbar" aria-label="پیشرفت حمایت" data-i18n-aria="progress" aria-valuemin="0" aria-valuemax="100">
           <div class="fill" id="dfill"></div>
           <i class="tick" data-inset="25%"></i>
           <i class="tick" data-inset="50%"></i>
@@ -420,7 +420,7 @@
     <div class="sn-foot"><button type="button" class="act" id="snClose" aria-label="Close" data-i18n-aria="close"><span data-i18n="close">Close</span></button></div>
   </dialog>
 
-  <div id="idleHint" data-i18n="idleHint">move to wake up</div>
+  <div id="idleHint" aria-hidden="true" data-i18n="idleHint">move to wake up</div>
 
   <dialog id="achDialog" class="ach-dialog" aria-label="Achievements" data-i18n-aria="achTitle">
     <div class="ach-head"><h3 data-i18n="achTitle">Achievements</h3><em id="achCount">0/0</em></div>

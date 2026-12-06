@@ -93,21 +93,27 @@ async function main() {
   let page = await adminPage("/admin?tab=payments&lang=en");
   check("order stays unpaid after an amount mismatch", /Awaiting payment/.test(page.text), "badge");
 
-  const ok = await webhook(paidEvent("tok_aaa111", 120000), { delivery: "dlv-1" });
+  // Delivery ids must be unique per run: the worker keeps them in KV so a
+  // retried webhook is answered "duplicate" instead of being applied twice.
+  const stamp = Date.now();
+  const dlvPaid = "dlv-" + stamp + "-paid";
+  const dlvAgain = "dlv-" + stamp + "-again";
+  const dlvRevive = "dlv-" + stamp + "-revive";
+  const ok = await webhook(paidEvent("tok_aaa111", 120000), { delivery: dlvPaid });
   check("a valid paid webhook is accepted", ok.status === 200 && /ok/.test(ok.note), ok.status + " " + ok.note);
   page = await adminPage("/admin?tab=payments&lang=en");
   check("the order is stored as paid", /Payment confirmed/.test(page.text), "badge");
   check("the admin list reads the per-order key", /Test product/.test(page.text));
   check("legacy single-key orders still appear", /Legacy order/.test(page.text));
 
-  const dup = await webhook(paidEvent("tok_aaa111", 120000), { delivery: "dlv-1" });
+  const dup = await webhook(paidEvent("tok_aaa111", 120000), { delivery: dlvPaid });
   check("the same delivery id is acknowledged as duplicate", dup.status === 200 && /duplicate/.test(dup.note), dup.note);
-  const again = await webhook(paidEvent("tok_aaa111", 120000), { delivery: "dlv-2" });
+  const again = await webhook(paidEvent("tok_aaa111", 120000), { delivery: dlvAgain });
   check("a second paid event cannot pay twice", again.status === 200 && /already paid/.test(again.note), again.note);
 
   const fail = await webhook({ event: "payment.failed", status: "failed", invoice_token: "tok_bbb222" });
   check("a failed event moves the order to failed", fail.status === 200 && /ok/.test(fail.note), fail.note);
-  const revive = await webhook(paidEvent("tok_bbb222", 50000), { delivery: "dlv-3" });
+  const revive = await webhook(paidEvent("tok_bbb222", 50000), { delivery: dlvRevive });
   check("a paid event cannot revive a failed order", revive.status === 200 && /not allowed/.test(revive.note), revive.note);
   page = await adminPage("/admin?tab=payments&lang=en");
   check("the failed order is not shown as paid", /Payment failed or cancelled/.test(page.text));
@@ -117,6 +123,57 @@ async function main() {
   check("a webhook for an unknown invoice is acknowledged", unknown.status === 200 && /unknown/.test(unknown.note), unknown.note);
   page = await adminPage("/admin?tab=payments&lang=en");
   check("an unknown invoice creates no order", (page.text.match(/adm-item/g) || []).length === before, String((page.text.match(/adm-item/g) || []).length));
+
+  // ── checkout and custom payment: the price only ever comes from the server ──
+  const form = (fields, headers) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    return fetch(BASE + "/api/shop/order", { method: "POST", body: fd, headers, redirect: "manual" });
+  };
+  const missingProduct = await form({ product: "does-not-exist" });
+  check("checkout with an unknown product is refused", missingProduct.status === 303 && /error=missing/.test(missingProduct.headers.get("location") || ""), missingProduct.headers.get("location") || "");
+  // crossSite() itself is unit-tested in tests/net.test.mjs: a loopback Host
+  // is deliberately trusted here, so this client cannot exercise the refusal.
+  const tampered = await form({ product: "prd-test", price: "1", amount: "1" });
+  check("a client-sent price cannot make the order cheap (server price is used, gateway error instead)", tampered.status === 303 && !/error=amount/.test(tampered.headers.get("location") || ""), tampered.headers.get("location") || "");
+  const cancelled = await webhook({ event: "payment.cancelled", status: "cancelled", invoice_token: "tok_legacy1" });
+  check("a cancelled event moves a pending order (or is idempotent)", cancelled.status === 200 && /ok|same state/.test(cancelled.note), cancelled.note);
+  const badToken = await webhook({ event: "payment.confirmed", status: "confirmed", invoice_token: "not-a-token", total_toman: 1000 });
+  check("a malformed invoice token is ignored", badToken.status === 200 && /bad token|unknown/.test(badToken.note), badToken.note);
+
+  const customForm = (fields) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    return fetch(BASE + "/api/shop/custom", { method: "POST", body: fd, redirect: "manual" });
+  };
+  const customOff = await customForm({ amount: "5000" });
+  check("custom payment stays closed while disabled", customOff.status === 303 && /error=unconfigured/.test(customOff.headers.get("location") || ""), customOff.headers.get("location") || "");
+  const enableFd = new FormData();
+  enableFd.append("action", "custom.save");
+  enableFd.append("tab", "custom");
+  enableFd.append("lang", "en");
+  enableFd.append("cEnabled", "yes");
+  enableFd.append("cMin", "1000");
+  enableFd.append("cTitleFa", "پرداخت دلخواه");
+  enableFd.append("cTitleEn", "Custom payment");
+  enableFd.append("cDescFa", "");
+  enableFd.append("cDescEn", "");
+  const enabled = await fetch(BASE + "/api/content", { method: "POST", headers: { authorization: AUTH }, body: enableFd, redirect: "manual" });
+  check("custom payment can be enabled from the admin form", enabled.status === 303 && !/err=1/.test(enabled.headers.get("location") || ""), enabled.headers.get("location") || "");
+  const tooSmall = await customForm({ amount: "999" });
+  check("a custom amount below the minimum is refused", tooSmall.status === 303 && /error=amount/.test(tooSmall.headers.get("location") || ""), tooSmall.headers.get("location") || "");
+  const overMax = await customForm({ amount: "500000001" });
+  check("a custom amount above the maximum is refused", overMax.status === 303 && /error=amount/.test(overMax.headers.get("location") || ""), overMax.headers.get("location") || "");
+  const validCustom = await customForm({ amount: "5000" });
+  check("a valid custom amount reaches invoice creation", validCustom.status === 303 && !/error=(amount|unconfigured)/.test(validCustom.headers.get("location") || ""), validCustom.headers.get("location") || "");
+  const disableFd = new FormData();
+  disableFd.append("action", "custom.save");
+  disableFd.append("tab", "custom");
+  disableFd.append("lang", "en");
+  disableFd.append("cMin", "1000");
+  disableFd.append("cTitleFa", "پرداخت دلخواه");
+  disableFd.append("cTitleEn", "Custom payment");
+  await fetch(BASE + "/api/content", { method: "POST", headers: { authorization: AUTH }, body: disableFd, redirect: "manual" });
 
   const gbHeaders = { "content-type": "application/json" };
   const g1 = await fetch(BASE + "/api/guestbook", { method: "POST", headers: gbHeaders, body: JSON.stringify({ name: "Tester", text: "first integration message" }) });
@@ -169,8 +226,9 @@ async function main() {
   fd2.append("lang", "en");
   const applied = await fetch(BASE + "/api/content", { method: "POST", headers: { authorization: AUTH }, body: fd2, redirect: "manual" });
   check("the confirmed restore is applied", applied.status === 303, String(applied.status));
-  page = await adminPage("/admin?tab=payments&lang=en");
-  check("a restore cannot un-pay a paid order", /Payment confirmed/.test(page.text) && !/Awaiting payment[\s\S]*Test product/.test(page.text), "order 1");
+  const afterRestore = await (await fetch(BASE + "/admin/content.json?all=1", { headers: { authorization: AUTH } })).json();
+  const o1After = JSON.parse(afterRestore.keys["noapay:order:" + ORDER1]);
+  check("a restore cannot un-pay a paid order", o1After.status === "paid", o1After.status);
   const gbAfter = await (await fetch(BASE + "/api/guestbook")).json();
   check("the restored guestbook data is written", Array.isArray(gbAfter) && gbAfter.some((m) => m.text === "restored marker"), "count " + (Array.isArray(gbAfter) ? gbAfter.length : "?"));
   const reuse = await fetch(BASE + "/api/content", { method: "POST", headers: { authorization: AUTH }, body: fd2, redirect: "manual" });

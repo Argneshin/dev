@@ -15,12 +15,17 @@
     "test:integration": "node tests/integration.local.mjs"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "wrangler": "^4.100.0"
   },
   "cloudflare": {
     "bindings": {
-      "STATS_KV": { "description": "Stores visits, guestbook and scores. A new namespace is created for you." },
-      "STATS_PASSWORD": { "description": "Password for your private `/stats` and `/admin/guestbook` pages. Choose a long one." }
+      "STATS_KV": {
+        "description": "Stores visits, guestbook and scores. A new namespace is created for you."
+      },
+      "STATS_PASSWORD": {
+        "description": "Password for your private `/stats` and `/admin/guestbook` pages. Choose a long one."
+      }
     }
   }
 }

@@ -15,6 +15,7 @@ const backup = read("src/backup.js");
 const wrangler = read("wrangler.jsonc");
 const readme = read("README.md");
 const readmeFa = read("README.fa.md");
+const daramet = read("src/daramet.js");
 
 const SIG = "· 𝐍𝐨 𝐌𝐚𝐠𝐢𝐜, 𝐍𝐨 𝐓𝐫𝐢𝐜𝐤𝐬, 𝐉𝐮𝐬𝐭 𝐃𝐞𝐯𝐏𝐚𝐫𝐬𝐢 & 𝐂𝐨𝐟𝐟𝐞𝐞";
 const COPY = "𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧";
@@ -71,9 +72,9 @@ test("visible surfaces no longer show the legacy product name", () => {
 test("the Daramet card cannot echo a stale account name from the embed", () => {
   // The embed response still carries the previous display name for a renamed
   // account; the configured username must win for both the label and the link.
-  assert.ok(worker.includes("displayname: String(DM_USER ||"), "configured user must win over the embed display name");
+  assert.ok(daramet.includes("displayname: o.user ||"), "configured user must win over the embed display name");
+  assert.ok(daramet.includes("username: o.user ||"), "the public username must come from config");
   assert.ok(worker.includes("link: DM_LINK ||"), "the Daramet link must be the configured profile");
-  assert.ok(worker.includes("const publicUser = DM_USER || user;"), "the public username must come from config");
 });
 
 test("production identifiers that hold state are preserved", () => {

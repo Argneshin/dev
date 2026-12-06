@@ -1239,7 +1239,7 @@ footer .sig{ display: block; width: 100%; max-width: 340px; margin-inline: auto;
 .wmap.globe .wcanvas:active{ cursor:grabbing; }
 @media (min-width:1000px){ .wmap.globe .wbody{ grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); } }
 .wseg{ display:flex; gap:2px; padding:2px; border-radius:999px; direction:ltr; background: rgba(255,255,255,.06); border:1px solid var(--border); }
-.wseg button{ border:0; background:transparent; color: var(--muted); cursor:pointer; padding:4px 11px; border-radius:999px; font-size:.85rem; line-height:1.2; }
+.wseg button{ border:0; background:transparent; color: var(--muted); cursor:pointer; padding:4px 11px; border-radius:999px; font-size:.85rem; line-height:1.2; min-width:28px; min-height:24px; }
 .wseg button[aria-pressed="true"]{ color: var(--text); background: linear-gradient(135deg, rgba(79,191,146,.55), rgba(122,196,160,.55)); }
 .wchips{ display:flex; gap:.5rem; flex-wrap:wrap; padding:0 .25rem; }
 .wchip{

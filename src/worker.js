@@ -25,9 +25,10 @@ import {
   legacyOrdersToRecords
 } from "./orders.js";
 import { isSecretKey, buildBackupDoc, validateBackupDoc, isFullBackup } from "./backup.js";
-import { parseCheckTarget, answersAllowed, ipAllowed } from "./net.js";
+import { parseCheckTarget, answersAllowed, ipAllowed, crossSite } from "./net.js";
 import { restoreListDiff, restorePlanCounts } from "./restore.js";
 import { COMMIT, BUILD_TIME } from "./version.js";
+import { readDaramet, mergeDaramet } from "./daramet.js";
 
 // ── settings ──
 var SOCIAL = SITE.social || {};
@@ -50,61 +51,20 @@ var DM_LINK = DM_ON ? "https://daramet.com/" + encodeURIComponent(DM_USER) : "";
 async function darametStats() {
   if (!DM_ON) return null;
   return memo("daramet", 12e4, async () => {
-    try {
-      // 1) embed banner: raised amount + donation count
-      const res = await fetch(DM_API, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ rule: "embed", data: String(DM.id) }),
-        signal: AbortSignal.timeout(8e3)
-      });
-      if (!res.ok) return null;
-      const d = await res.json();
-      const num = (v) => parseInt(String(v == null ? 0 : v).replace(/[^\d-]/g, ""), 10) || 0;
-      const user = String(d.username || DM_USER || "");
-      // 2) user profile: campaign goal + title (and campaign_earn as a cross-check)
-      let goal = 0;
-      let title = "";
-      let earn = 0;
-      try {
-        const pres = await fetch("https://daramet.com/backbone/wapi.php", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ rule: "userdata", user: user || DM_USER, action: "get" }),
-          signal: AbortSignal.timeout(8e3)
-        });
-        if (pres.ok) {
-          const pd = await pres.json();
-          const camp = Array.isArray(pd && pd.campaign) ? pd.campaign[0] : null;
-          if (camp) {
-            goal = num(camp.campaign_goal);
-            title = String(camp.title || "").trim();
-            earn = num(camp.campaign_earn);
-          }
-        }
-      } catch (e) {
-      }
-      const total = num(d.totalAmountCount) || earn || 0;
-      // The public identity is the account configured in site.config.js, not
-      // whatever display name the Daramet profile still carries (a renamed
-      // account can keep echoing its old brand in the embed response). The
-      // link must always point at the configured profile.
-      const publicUser = DM_USER || user;
-      return {
-        username: publicUser,
-        displayname: String(DM_USER || d.displayname || user || "Daramet"),
-        avatar: /^https:\/\//.test(String(d.avatar || "")) ? String(d.avatar) : "",
-        total,
-        count: num(d.totalDonateCount),
-        goal,
-        title,
-        link: DM_LINK || "https://daramet.com/" + encodeURIComponent(publicUser)
-      };
-    } catch (e) {
-      return null;
-    }
+    const r = await readDaramet(fetch, {
+      api: DM_API,
+      profileUrl: "https://daramet.com/backbone/wapi.php",
+      id: DM.id,
+      user: DM_USER,
+      timeoutMs: 8e3
+    });
+    if (!r) return null;
+    // The link always points at the configured profile, never at whatever
+    // username the embed response happens to echo.
+    return Object.assign({}, r, { link: DM_LINK || "https://daramet.com/" + encodeURIComponent(r.username) });
   });
 }
+
 var EXTRA_LINKS = (SITE.links || []).filter((l) => l && /^(https?:|mailto:|tel:|tg:)/i.test(l.url || "") && /^[a-z0-9-]{1,30}$/.test(l.id || ""));
 var LANGS = (SITE.languages || ["fa", "en"]).filter((l) => l === "fa" || l === "en");
 if (!LANGS.length) LANGS = ["fa", "en"];
@@ -269,7 +229,8 @@ var worker_default = {
     }
     if (path === "/entities.md") return handleEntitiesMarkdown(url);
     if (path === "/keywords.txt") return handleKeywordsTxt(url);
-    if (path === "/shop2") return new Response(null, { status: 301, headers: { location: "/shop", "cache-control": "public, max-age=3600" } });
+    // keep the query (lang, custom) when the old shop2 URL is reached
+    if (path === "/shop2") return new Response(null, { status: 301, headers: { location: "/shop" + url.search, "cache-control": "public, max-age=3600" } });
     if (path === "/api/achievements" && request.method === "GET") return withRate(await handleAchievements(request, env, url), request, 90, 6e4);
     if (path === "/api/shop/order" && request.method === "POST") return withRate(await handleShopOrder(request, env), request, 20, 6e4);
     if (path === "/api/shop/custom" && request.method === "POST") return withRate(await handleShopCustom(request, env), request, 20, 6e4);
@@ -1582,9 +1543,9 @@ function renderStatsHtml(total, days, titles, sincePaths) {
   const pages = "<h2>Views by page</h2><div class=\"hbars\">" + pageChart + "</div>" +
     '<table><thead><tr><th>Page or post</th><th>Total</th><th>7 days</th><th>30 days</th></tr></thead><tbody>' + pageTable + "</tbody></table>" +
     (sincePaths ? '<p class="note">Per-page counting starts on ' + escHtml(sincePaths) + "; the page-view total above also holds the views from before that day.</p>" : "");
-  const breakdown = "<h2>Traffic sources</h2><table><thead><tr><th></th><th>Total</th><th>30 days</th></tr></thead><tbody>" + topRows("s:", (n) => n) + "</tbody></table><h2>Countries</h2><table><thead><tr><th></th><th>Total</th><th>30 days</th></tr></thead><tbody>" + topRows("c:", countryLabel) + "</tbody></table>";
+  const breakdown = "<h2>Traffic sources</h2><table><thead><tr><th scope=\"col\"><span class=\"vh\">Path</span></th><th>Total</th><th>30 days</th></tr></thead><tbody>" + topRows("s:", (n) => n) + "</tbody></table><h2>Countries</h2><table><thead><tr><th scope=\"col\"><span class=\"vh\">Path</span></th><th>Total</th><th>30 days</th></tr></thead><tbody>" + topRows("c:", countryLabel) + "</tbody></table>";
   const dynCss = [..._hVals].map((v) => '.b[data-h="' + v + '"]{height:' + v + '}').join('') + [..._pVals].map((v) => 'td.bar[data-p="' + v + '"]{--p:' + v + '}').join('') + [..._wVals].map((v) => '.track i[data-w="' + v + '"]{width:' + v + '}').join('');
-  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' + escHtml(SITE.name) + ' · stats</title><style nonce="{{CSP_NONCE}}">body{margin:0;background:#f4faf6;color:#1f322b;font:15px/1.6 system-ui,sans-serif;padding:24px}main{max-width:640px;margin:0 auto}h1{font-size:1.3rem;margin:0 0 4px}p{color:#4f6a5d;margin:0 0 20px;font-size:.85rem}table{width:100%;border-collapse:collapse;background:#ffffff;border:1px solid rgba(31,94,70,.14);border-radius:14px;overflow:hidden}th,td{padding:10px 14px;text-align:right;border-bottom:1px solid rgba(31,94,70,.1)}th:first-child,td:first-child{text-align:left}th{color:#4f6a5d;font-weight:500;font-size:.8rem}tr:last-child td{border-bottom:0}td:not(:first-child){font-variant-numeric:tabular-nums;font-weight:600}.chart{display:flex;gap:6px;align-items:flex-end;height:140px;margin:22px 0 6px;padding:14px;background:#ffffff;border:1px solid rgba(31,94,70,.14);border-radius:14px}.day{flex:1;height:100%;display:flex;align-items:flex-end;gap:2px;position:relative}.b{flex:1;border-radius:3px 3px 0 0;min-height:2px}.v{background:#4aa87f}.c{background:#3f9e78}.day span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:.6rem;color:#4f6a5d}.legend{font-size:.8rem;color:#4f6a5d;margin-top:26px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 6px 0 12px}h2{font-size:.95rem;margin:30px 0 10px;color:#4f6a5d}.empty{text-align:center!important;color:#4f6a5d;font-weight:400!important}td.bar{background:linear-gradient(90deg,rgba(122,196,160,.28) var(--p),transparent var(--p))}td.bar a{color:#1f322b;text-decoration:none}td.bar a:hover{text-decoration:underline}.hbars{background:#ffffff;border:1px solid rgba(31,94,70,.14);border-radius:14px;padding:14px 16px;display:grid;gap:8px}.hbar{display:flex;align-items:center;gap:10px;font-size:.78rem;min-width:0}.hbar .lbl{flex:0 0 40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbar .track{flex:1;height:10px;background:rgba(31,94,70,.1);border-radius:5px;overflow:hidden}.hbar .track i{display:block;height:100%;background:#4aa87f;border-radius:5px}.hbar b{flex:0 0 40px;text-align:right;font-variant-numeric:tabular-nums;color:#4f6a5d}.hbars p.empty{margin:0}.note{font-size:.75rem;margin:8px 2px 0}' + dynCss + '</style></head><body><main><h1>' + escHtml(SITE.name) + ' · stats</h1><p>Private. Counts are batched and approximate; bots are excluded. No IP addresses, cookies or visitor IDs are stored, only aggregate counters: a page view adds one to its path, its source and its country. Both languages of a page count as the same path.</p><table><thead><tr><th></th><th>Total</th><th>7 days</th><th>30 days</th></tr></thead><tbody>' + rows + '</tbody></table><div class="chart">' + bars + '</div><div class="legend"><i class="v"></i>Page views<i class="c"></i>Link clicks (last 14 days)</div>' + pages + breakdown + "</main></body></html>";
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' + escHtml(SITE.name) + ' · stats</title><style nonce="{{CSP_NONCE}}">body{margin:0;background:#f4faf6;color:#1f322b;font:15px/1.6 system-ui,sans-serif;padding:24px}main{max-width:640px;margin:0 auto}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}h1{font-size:1.3rem;margin:0 0 4px}p{color:#4f6a5d;margin:0 0 20px;font-size:.85rem}table{width:100%;border-collapse:collapse;background:#ffffff;border:1px solid rgba(31,94,70,.14);border-radius:14px;overflow:hidden}th,td{padding:10px 14px;text-align:right;border-bottom:1px solid rgba(31,94,70,.1)}th:first-child,td:first-child{text-align:left}th{color:#4f6a5d;font-weight:500;font-size:.8rem}tr:last-child td{border-bottom:0}td:not(:first-child){font-variant-numeric:tabular-nums;font-weight:600}.chart{display:flex;gap:6px;align-items:flex-end;height:140px;margin:22px 0 6px;padding:14px;background:#ffffff;border:1px solid rgba(31,94,70,.14);border-radius:14px}.day{flex:1;height:100%;display:flex;align-items:flex-end;gap:2px;position:relative}.b{flex:1;border-radius:3px 3px 0 0;min-height:2px}.v{background:#4aa87f}.c{background:#3f9e78}.day span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:.6rem;color:#4f6a5d}.legend{font-size:.8rem;color:#4f6a5d;margin-top:26px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 6px 0 12px}h2{font-size:.95rem;margin:30px 0 10px;color:#4f6a5d}.empty{text-align:center!important;color:#4f6a5d;font-weight:400!important}td.bar{background:linear-gradient(90deg,rgba(122,196,160,.28) var(--p),transparent var(--p))}td.bar a{color:#1f322b;text-decoration:none}td.bar a:hover{text-decoration:underline}.hbars{background:#ffffff;border:1px solid rgba(31,94,70,.14);border-radius:14px;padding:14px 16px;display:grid;gap:8px}.hbar{display:flex;align-items:center;gap:10px;font-size:.78rem;min-width:0}.hbar .lbl{flex:0 0 40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbar .track{flex:1;height:10px;background:rgba(31,94,70,.1);border-radius:5px;overflow:hidden}.hbar .track i{display:block;height:100%;background:#4aa87f;border-radius:5px}.hbar b{flex:0 0 40px;text-align:right;font-variant-numeric:tabular-nums;color:#4f6a5d}.hbars p.empty{margin:0}.note{font-size:.75rem;margin:8px 2px 0}' + dynCss + '</style></head><body><main><h1>' + escHtml(SITE.name) + ' · stats</h1><p>Private. Counts are batched and approximate; bots are excluded. No IP addresses, cookies or visitor IDs are stored, only aggregate counters: a page view adds one to its path, its source and its country. Both languages of a page count as the same path.</p><table><thead><tr><th scope=\"col\"><span class=\"vh\">Path</span></th><th>Total</th><th>7 days</th><th>30 days</th></tr></thead><tbody>' + rows + '</tbody></table><div class="chart">' + bars + '</div><div class="legend"><i class="v"></i>Page views<i class="c"></i>Link clicks (last 14 days)</div>' + pages + breakdown + "</main></body></html>";
 }
 async function handleStatsPage(request, env) {
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" };
@@ -3467,38 +3428,16 @@ async function getDonate(env, ctx, debug, ttl) {
     }
   }
   const prev = cached && typeof cached === "object" ? cached : {};
-  const count = dm ? dm.count : shopInt(prev.count, 0, 1e12);
-  const total = dm ? dm.total : shopInt(prev.total, 0, 1e12);
-  const goal = dm && dm.goal > 0 ? dm.goal : shopInt(prev.goal, 0, 1e12) || shopInt(DONATE.goal, 0, 1e12);
-  const percent = goal > 0 ? Math.max(0, Math.min(100, Math.round(total / goal * 1000) / 10)) : 0;
-  // `updatedAt` is when a real Daramet answer was last read. `stale` means the
-  // last valid reading is being shown because the current call failed; neither
-  // a null goal nor a failed call is ever turned into a fake 100%.
-  const updatedAt = dm ? new Date().toISOString() : String(prev.saved || "");
-  const data = {
-    title: (dm && dm.title) || prev.title || DONATE_TITLE,
-    goal,
-    current: total,
-    percent,
-    updatedAt,
-    stale: !dm && !!prev.saved,
-    unavailable: !dm && !prev.saved,
-    top: [],
-    last: null,
-    lastAt: 0,
-    count,
-    dm: dm || prev.dm || null,
-    link: DM_LINK || DONATE_URL,
-    source: "daramet"
-  };
+  // Keep the last valid reading when Daramet fails; never invent a total.
+  const data = mergeDaramet(dm, prev, { fallbackGoal: DONATE.goal, fallbackTitle: DONATE_TITLE, link: DM_LINK || DONATE_URL });
   if (env && env.STATS_KV && dm) {
-    const put = env.STATS_KV.put("daramet:last:v1", JSON.stringify({ total, goal, count, title: data.title, dm: data.dm, saved: new Date().toISOString() })).catch(() => {
+    const put = env.STATS_KV.put("daramet:last:v1", JSON.stringify({ total: data.current, goal: data.goal, count: data.count, title: data.title, dm: data.dm, saved: new Date().toISOString() })).catch(() => {
     });
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
     else await put;
   }
-  donateMem = { data, ts: now, parts: { daramet: total }, fetchOk: !!dm };
-  return { data, reymitOn: false, fetchOk: !!dm, parts: { daramet: total }, raw: {}, errors: {} };
+  donateMem = { data, ts: now, parts: { daramet: data.current }, fetchOk: !!dm };
+  return { data, reymitOn: false, fetchOk: !!dm, parts: { daramet: data.current }, raw: {}, errors: {} };
 }
 async function handleGetDonateStats(request, env, ctx) {
   try {
@@ -3537,23 +3476,6 @@ async function handleGetDonateStats(request, env, ctx) {
   }
 }
 // Browsers send the saved Basic password on cross-site requests too, so check where the call came from.
-function crossSite(request) {
-  const o = request.headers.get("origin");
-  if (!o) return false;
-  try {
-    const originHost = new URL(o).host.toLowerCase();
-    const host = (request.headers.get("host") || new URL(request.url).host).toLowerCase();
-    const forwarded = (request.headers.get("x-forwarded-host") || "").split(",")[0].trim().toLowerCase();
-    // Local dev proxies (wrangler, preview tunnels) rewrite Host to loopback while
-    // the browser still sends the public Origin, so keep that one case open.
-    const local = /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(host);
-    // Browsers set Sec-Fetch-Site themselves; a cross-site form cannot claim same-origin.
-    const sameOrigin = request.headers.get("sec-fetch-site") === "same-origin";
-    return originHost !== host && originHost !== forwarded && !local && !sameOrigin;
-  } catch (e) {
-    return true;
-  }
-}
 function handleRobots(url) {
   const base = seoBase(url);
   // Prefix, not `/admin/`: `/admin` itself (and `/admin/content.json`) must be
@@ -3834,7 +3756,7 @@ th[scope="row"]{width:1%;white-space:nowrap;padding-inline-end:1.1rem;color:var(
 tr:last-child th,tr:last-child td{border-bottom:0}
 th,td{overflow-wrap:anywhere}
 .glance{background:rgba(255,255,255,.55);border:1px solid var(--border);border-radius:18px;padding:.45rem 1.1rem;margin:0 0 1.8rem}
-code{background:var(--green-4);border-radius:6px;padding:.1rem .35rem;font-size:.92em}
+code{background:var(--green-4);border-radius:6px;padding:.1rem .35rem;font-size:.92em;color:#1f322b}
 .meta{color:var(--muted);font-size:.88rem;margin:.1rem 0 .85rem}
 .updated{color:var(--muted);font-size:.85rem;margin:1.6rem 0 0}
 .muted{color:var(--muted);font-size:.9rem}
@@ -3857,9 +3779,9 @@ code{background:var(--green-4);border-radius:6px;padding:.1rem .35rem;font-size:
 pre{background:rgba(255,255,255,.72);border:1px solid var(--border);border-radius:14px;padding:.85rem 1rem;overflow-x:auto;margin:0 0 1.2rem;font:500 .82rem/1.7 'JetBrains Mono','SFMono-Regular',Consolas,monospace;direction:ltr;text-align:left;white-space:pre}
 pre code{background:none;padding:0;font-size:inherit}
 table caption{caption-side:bottom;text-align:start;padding-top:.4rem}
-footer.bot{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin:1rem 0 0;font-size:.84rem}
-footer.bot a{color:var(--muted);text-decoration:none;background:rgba(255,255,255,.62);border:1px solid var(--border);border-radius:999px;padding:.3rem .8rem;transition:color .2s var(--ease),background .2s var(--ease)}
-footer.bot a:hover{color:var(--link);background:#fff}
+.bot{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin:1rem 0 0;font-size:.84rem}
+.bot a{color:var(--muted);text-decoration:none;background:rgba(255,255,255,.62);border:1px solid var(--border);border-radius:999px;padding:.3rem .8rem;transition:color .2s var(--ease),background .2s var(--ease)}
+.bot a:hover{color:var(--link);background:#fff}
 form{margin:0 0 1.4rem}
 label{display:block;font-size:.85rem;color:var(--muted);margin:.7rem 0 .2rem}
 input,textarea,select{width:100%;font:inherit;font-size:.95rem;padding:.55rem .7rem;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.9);color:var(--text)}
@@ -3876,14 +3798,14 @@ button:hover{background:var(--link-dark)}
 .status.paid{background:#e3f5ec;color:#1f5e46;border-color:#b9e3cf}
 .status.failed{background:#fdeeee;color:#8c2f2f;border-color:#f3c9c9}
 @media (max-width:560px){.glance th[scope="row"],.glance td{display:block;width:auto;padding:0;border:0}.glance tr{display:block;padding:.65rem 0;border-bottom:1px solid var(--border)}.glance tr:last-child{border-bottom:0}.glance th[scope="row"]{white-space:normal;font-size:.8rem}.glance td{padding-top:.15rem}}
-@media (max-width:520px){body{padding:.7rem .7rem 2.2rem}.card{border-radius:20px}.lang{padding:0}.lang a{display:inline-flex;align-items:center;min-height:40px;padding:.3rem .85rem}nav.pills a,footer.bot a{display:inline-flex;align-items:center;min-height:40px;font-size:.85rem;padding:.3rem .7rem}}
+@media (max-width:520px){body{padding:.7rem .7rem 2.2rem}.card{border-radius:20px}.lang{padding:0}.lang a{display:inline-flex;align-items:center;min-height:40px;padding:.3rem .85rem}nav.pills a,.bot a{display:inline-flex;align-items:center;min-height:40px;font-size:.85rem;padding:.3rem .7rem}}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:.9rem;margin:0 0 1.2rem;align-items:start}
 .shop-card{display:flex;flex-direction:column;gap:.5rem;padding:1rem 1.1rem;border:1px solid var(--border);border-radius:20px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.78));box-shadow:var(--shadow)}
 .shop-card h2{margin:0;font-size:1.05rem;line-height:1.6}
 .shop-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
 .shop-price{display:inline-flex;align-items:baseline;gap:.25rem;padding:.2rem .65rem;border-radius:999px;background:var(--green-4);color:#276b4f;font-size:.92rem;white-space:nowrap}
 .shop-price b{font-weight:800}
-.shop-price em{font-style:normal;font-size:.72rem;opacity:.8}
+.shop-price em{font-style:normal;font-size:.72rem;color:#276b4f}
 .shop-desc{margin:0;color:var(--ink-soft);font-size:.9rem;white-space:pre-wrap}
 .shop-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:.15rem 0 0}
 .shop-actions .ext{width:14px;height:14px}
@@ -3953,7 +3875,7 @@ button:hover{background:var(--link-dark)}
 .pc-icon svg{width:20px;height:20px}
 .price-card h2{margin:0;font-size:1rem;line-height:1.5}
 .price-tag{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.28rem;align-self:flex-start;max-width:100%;margin:.1rem 0 0;padding:.14rem .68rem;border-radius:999px;background:var(--green-4);color:#1f5e46;font-size:1.06rem;line-height:1.45;font-weight:800;overflow-wrap:anywhere}
-.price-tag small{font-size:.7rem;font-weight:700;opacity:.72}
+.price-tag small{font-size:.7rem;font-weight:700;color:#2c5f49}
 .pc-desc{margin:0;font-size:.86rem;line-height:1.85;color:var(--ink-soft)}
 .pc-list{display:grid;gap:.22rem;list-style:none;padding:0;margin:.1rem 0 .35rem}
 .pc-list li{position:relative;padding-inline-start:1.05rem;font-size:.8rem;line-height:1.75;color:var(--muted)}
@@ -4349,7 +4271,7 @@ function renderRestorePlan(plan, lang) {
   const parts = [
     '<!DOCTYPE html><html lang="' + escHtml(lang) + '" dir="' + (lang === "fa" ? "rtl" : "ltr") + '"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">',
-    '<title>' + escHtml(title) + ' · ' + escHtml(SITE.name) + '</title><style nonce="{{CSP_NONCE}}">' + PROSE_CSS + ADMIN_CSS + '</style></head>',
+    '<title>' + escHtml(title) + ' · ' + escHtml(SITE.name) + '</title><style nonce="{{CSP_NONCE}}">' + PROSE_CSS + ADMIN_CSS + FOOTER_CSS + '</style></head>',
     '<body class="adm"><main class="adm-wrap"><div class="adm-head"><h1>' + escHtml(title) + '</h1><p>',
     escHtml(L("هیچ چیزی هنوز تغییر نکرده است. با تأیید، ابتدا از وضعیت فعلی یک نسخه نگه داشته می‌شود و بعد این تغییرها اعمال می‌شوند.", "Nothing has changed yet. On confirmation the current state is saved first, then these changes are applied.")),
     '</p></div><div class="adm-box"><h2>' + escHtml(L("تغییرهای فایل", "Changes in the file")) + '</h2>',
@@ -4359,7 +4281,8 @@ function renderRestorePlan(plan, lang) {
     plan.kind === "full" ? '<p class="adm-note">' + escHtml(L("این بکاپ کامل " + plan.keyCount + " کلید داده (سفارش‌ها، یادگاری، رکوردها، آمار) را هم می‌نویسد؛ مقدار فعلی هریک برای بازگشت ۳۰ روز نگه داشته می‌شود و کلیدهای حساس هرگز بازگردانی نمی‌شوند.", "This full backup also writes " + plan.keyCount + " data keys (orders, guestbook, scores, counters). Their current values are kept for 30 days, and credentials are never restored.")) + '</p>' : '',
     '<form method="post" action="/api/content" class="adm-form"><input type="hidden" name="action" value="content.restore"><input type="hidden" name="token" value="' + escHtml(plan.token) + '"><input type="hidden" name="tab" value="backup"><input type="hidden" name="lang" value="' + escHtml(lang) + '">',
     '<div class="checks"><label><input type="checkbox" name="confirm" value="yes" required> ' + escHtml(L("این تغییرها را بررسی کردم و می‌خواهم اعمال شوند", "I have reviewed these changes and want to apply them")) + '</label></div>',
-    '<p><button type="submit">' + escHtml(L("اعمال بازگردانی", "Apply restore")) + '</button> <a class="adm-btn ghost" href="/admin?tab=backup&lang=' + escHtml(lang) + '">' + escHtml(L("انصراف", "Cancel")) + '</a></p></form></div></main></body></html>'
+    '<p><button type="submit">' + escHtml(L("اعمال بازگردانی", "Apply restore")) + '</button> <a class="adm-btn ghost" href="/admin?tab=backup&lang=' + escHtml(lang) + '">' + escHtml(L("انصراف", "Cancel")) + '</a></p></form></div>' +
+      '<footer class="crf"><p class="sig">' + escHtml(FOOTER_SIG) + '</p><p class="cr">' + escHtml(FOOTER_COPY) + '</p></footer></main></body></html>'
   ];
   return parts.join('');
 }
@@ -4501,11 +4424,11 @@ function docShell(o) {
     '<header class="top"><a class="brand" href="' + escHtml(homeFor(lang)) + '"><img src="/logo.png" alt="" width="40" height="40" />' + escHtml(SITE.name) + '</a><div class="lang">' + langSwitch + "</div></header>\n" +
     '<nav class="pills">' + nav + "</nav>\n" +
     "<main class=\"card\" id=\"main\" tabindex=\"-1\">\n" + (eyebrow ? '<p class="eyebrow">' + escHtml(eyebrow) + "</p>\n" : "") + "<h1>" + escHtml(o.title) + "</h1>\n" + lede + o.body + "\n" + updated + "\n</main>\n" +
-    '<footer class="bot"><a href="' + escHtml(base + "/") + '">' + escHtml(lang === "fa" ? "صفحهٔ اصلی" : "Home") + "</a>" +
+    '<nav class="bot" aria-label="' + escHtml(lang === "fa" ? "پیوندهای صفحه" : "Page links") + '"><a href="' + escHtml(base + "/") + '">' + escHtml(lang === "fa" ? "صفحهٔ اصلی" : "Home") + "</a>" +
     '<a href="' + escHtml(base + "/index.md") + '">index.md</a>' +
     '<a href="' + escHtml(base + "/llms.txt") + '">llms.txt</a>' +
     '<a href="' + escHtml(base + "/sitemap.xml") + '">sitemap</a>' +
-    '<a href="' + escHtml(base + "/blog/feed.xml") + '">RSS</a></footer>\n' +
+    '<a href="' + escHtml(base + "/blog/feed.xml") + '">RSS</a></nav>\n' +
     '<footer class="crf"><p class="sig">' + escHtml(FOOTER_SIG) + '</p><p class="cr">' + escHtml(FOOTER_COPY) + '</p></footer>\n</div>\n</body>\n</html>\n';
 }
 function breadcrumb(items) {
@@ -5769,11 +5692,11 @@ async function recordIndexNow(env, paths, results) {
 // the panel works without JavaScript; only the field builder and the delivery
 // mode switch use it.
 var ADMIN_CSS = `
-body.adm{padding:0;background:#eef6f1}
+body.adm{padding:0;background:#eef6f1;--muted:#546f60}
 .adm-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;padding:.65rem clamp(.8rem,3vw,1.6rem);background:rgba(255,255,255,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(14px)}
 .adm-brand{display:inline-flex;align-items:center;gap:.55rem;font-weight:800;color:var(--text);text-decoration:none;font-size:1rem}
 .adm-brand img{width:34px;height:34px;border-radius:10px}
-.adm-brand small{font-weight:600;color:var(--muted);font-size:.78rem;padding:.12rem .5rem;border-radius:999px;background:var(--green-4)}
+.adm-brand small{font-weight:600;color:#3a5b4c;font-size:.78rem;padding:.12rem .5rem;border-radius:999px;background:var(--green-4)}
 .adm-links{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
 .adm-links>a{padding:.35rem .65rem;border-radius:999px;font-size:.82rem;font-weight:700;color:var(--muted);text-decoration:none}
 .adm-links>a:hover{background:var(--green-4);color:var(--link)}
@@ -6556,7 +6479,10 @@ async function handleContentPost(request, env, ctx) {
 }
 
 function redirectTo(request, path) {
-  return new Response(null, { status: 303, headers: { location: new URL(path, request.url).toString(), "cache-control": "no-store" } });
+  // Keep the Location relative: behind a proxy request.url carries the
+  // internal address, which the visitor's browser cannot follow.
+  const loc = String(path).charAt(0) === "/" ? String(path) : new URL(path, request.url).toString();
+  return new Response(null, { status: 303, headers: { location: loc, "cache-control": "no-store" } });
 }
 function basicAuthOr401(request, env, realm) {
   const pass = getEnv(env, "STATS_PASSWORD");
@@ -6594,7 +6520,7 @@ function devGraph(canonical, base, type, title, desc, lang) {
   if (SEO_UPDATED) page.dateModified = SEO_UPDATED;
   return [page, breadcrumb([{ name: SITE.name, url: base + "/" }, { name: title, url: canonical }])];
 }
-function devPre(code) { return "<pre dir=\"ltr\"><code>" + escHtml(code) + "</code></pre>"; }
+function devPre(code) { return "<pre dir=\"ltr\" tabindex=\"0\"><code>" + escHtml(code) + "</code></pre>"; }
 function inlineCodeHtml(text) {
   return escHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
 }

@@ -75,7 +75,7 @@
       navProjects: 'پروژه‌ها', navBlog: 'نوشته‌ها', navShop: 'فروشگاه', navDarametShop: 'فروشگاه دارمت', navPricing: 'قیمت‌ها و پرداخت', pricingTeaserNote: 'بدون اشتراک، بدون هزینهٔ پنهان', darametShopAria: 'فروشگاه دارمت (در دارمت باز می‌شود)', skipToContent: 'رفتن به محتوا',
       latest: 'آخرین ویدیو', latestMany: 'آخرین ویدیوها',
       fromChannel: 'از کانال', featured: 'پروژه‌ی منتخب', updated: 'آپدیت', starsU: 'ستاره', forksU: 'فورک',
-      qr: 'کد QR', terminal: 'ترمینال', copyLink: 'کپی لینک', save: 'ذخیره', close: 'بستن', copied: 'کپی شد',
+      qr: 'کد QR', terminal: 'ترمینال', copyLink: 'کپی لینک', save: 'ذخیره', close: 'بستن', copied: 'کپی شد', progress: 'پیشرفت حمایت',
       views: 'بازدید', likes: 'لایک', comments: 'کامنت',
       members: 'عضو', subscribers: 'سابسکرایبر', stars: 'ستاره ★',
       guestbook: 'یادگاری', guestbookTitle: 'پیام‌های یادگاری', gbSubmit: 'ثبت پیام',
@@ -96,7 +96,7 @@
       navProjects: 'Projects', navBlog: 'Blog', navShop: 'Shop', navDarametShop: 'Daramet shop', navPricing: 'Pricing & payment', pricingTeaserNote: 'No subscription, no hidden fees', darametShopAria: 'Daramet shop (opens on Daramet)', skipToContent: 'Skip to content',
       latest: 'Latest video', latestMany: 'Latest videos',
       fromChannel: 'From the channel', featured: 'Featured project', updated: 'Updated', starsU: 'stars', forksU: 'forks',
-      qr: 'QR code', terminal: 'Terminal', copyLink: 'Copy link', save: 'Save', close: 'Close', copied: 'Copied',
+      qr: 'QR code', terminal: 'Terminal', copyLink: 'Copy link', save: 'Save', close: 'Close', copied: 'Copied', progress: 'Campaign progress',
       views: 'views', likes: 'likes', comments: 'comments',
       members: 'members', subscribers: 'subscribers', stars: 'stars ★',
       guestbook: 'Guestbook', guestbookTitle: 'Messages', gbSubmit: 'Send Message',
@@ -703,21 +703,83 @@
   var TERM_LINKS = SITE.links.map(function(l){ return [l.id, l.handle]; });
   var OPEN_TARGETS = SITE.links.map(function(l){ return l.id; }).concat(off('project') ? [] : ['project']);
   var TERM_ALIAS = { tg: 'telegram', yt: 'youtube', ig: 'instagram', gh: 'github' };
+  // Terminal copy, both languages. Keys must exist in both objects; the unit
+  // test parses this literal and fails on a missing or empty translation.
+  var TT = {
+    fa: {
+      helpTitle: 'دستورهای موجود',
+      helpHint: 'Tab تکمیل می‌کند، بالا/پایین تاریخچه را می‌گردد، Ctrl+L پاک می‌کند.',
+      descHelp: 'همین فهرست را نشان می‌دهد', descWhoami: 'چه کسی پشت این صفحه است', descLinks: 'همهٔ لینک‌ها',
+      descStats: 'عددهای زنده: اعضا، دنبال‌کننده‌ها، ستاره‌ها', descLatest: 'آخرین ویدیوهای یوتیوب',
+      descPosts: 'آخرین نوشته‌های تلگرام', descProject: 'پروژهٔ منتخب', descOpen: 'باز کردن یک لینک: ',
+      descLang: 'تغییر زبان', descQr: 'نمایش کد QR', descCopy: 'کپی لینک صفحه',
+      descIpinfo: 'اطلاعات یک IP', descCheckhost: 'بررسی در دسترس بودن یک هاست',
+      descNeofetch: 'اطلاعات سیستم', descClear: 'پاک کردن صفحه', descExit: 'بستن ترمینال',
+      loading: 'هنوز در حال بارگذاری است؛ یک لحظه بعد دوباره تلاش کنید.',
+      members: 'عضو', subscribers: 'دنبال‌کننده', stars: 'ستاره', views: 'بازدید', likes: 'پسند',
+      forks: 'انشعاب', updated: 'به‌روزشده', session: 'این نشست',
+      noVideos: 'الان ویدیویی در دسترس نیست.', noPosts: 'الان نوشته‌ای در دسترس نیست.',
+      noProject: 'الان اطلاعات پروژه در دسترس نیست.',
+      usageOpen: 'استفاده: open <', usageLang: 'استفاده: lang <', usageCheck: 'استفاده: checkhost <domain or url>',
+      opening: 'در حال باز کردن ', langSet: 'زبان → ', copied: 'کپی شد: ',
+      copyFail: 'کپی نشد: مرورگر دسترسی به کلیپ‌بورد را بست',
+      fetching: 'در حال گرفتن اطلاعات IP برای ', yourConn: 'اتصال شما',
+      error: 'خطا: ', apiFail: 'دسترسی به API ممکن نشد.',
+      checking: 'بررسی ', edge: ' از لبهٔ کلادفلر…', failed: 'ناموفق ', time: 'زمان', status: 'وضعیت',
+      boot: 'برای دیدن کارها help را بنویسید.',
+      notFound: ': دستور پیدا نشد. help را بنویسید.',
+      cd: 'cd: جایی برای رفتن نیست؛ همه‌چیز در یک صفحه است.',
+      sudo: ' در فایل sudoers نیست. این اتفاق به کسی گزارش می‌شود (به هیچ‌کس).',
+      rm: 'rm: این یک صفحهٔ لینک است؛ چیزی برای حذف نیست. تلاش خوبی بود.',
+      started: 'شروع شد', notStarted: 'هنوز شروع نشده'
+    },
+    en: {
+      helpTitle: 'Available commands',
+      helpHint: 'Tab completes, up/down browse history, Ctrl+L clears.',
+      descHelp: 'show this list', descWhoami: 'who is behind this page', descLinks: 'all my links',
+      descStats: 'live numbers: members, subscribers, stars', descLatest: 'latest YouTube videos',
+      descPosts: 'latest Telegram posts', descProject: 'featured project', descOpen: 'open a link: ',
+      descLang: 'switch language', descQr: 'show the QR code', descCopy: 'copy the page link',
+      descIpinfo: 'lookup IP info', descCheckhost: 'check if a host is up',
+      descNeofetch: 'system info', descClear: 'clear the screen', descExit: 'close the terminal',
+      loading: 'Still loading, try again in a second.',
+      members: 'members', subscribers: 'subscribers', stars: 'stars', views: 'views', likes: 'likes',
+      forks: 'forks', updated: 'updated', session: 'this session',
+      noVideos: 'No videos available right now.', noPosts: 'No posts available right now.',
+      noProject: 'No project data available right now.',
+      usageOpen: 'usage: open <', usageLang: 'usage: lang <', usageCheck: 'usage: checkhost <domain or url>',
+      opening: 'Opening ', langSet: 'language → ', copied: 'copied: ',
+      copyFail: 'copy failed: your browser blocked clipboard access',
+      fetching: 'Fetching IP info for ', yourConn: 'your connection',
+      error: 'Error: ', apiFail: 'Failed to reach API.',
+      checking: 'Checking ', edge: ' from Cloudflare edge...', failed: 'Failed ', time: 'Time', status: 'Status',
+      boot: 'Type help to see what I can do.',
+      notFound: ': command not found. Type help.',
+      cd: 'cd: nowhere to go, everything lives on one page.',
+      sudo: ' is not in the sudoers file. This incident will be reported (to nobody).',
+      rm: 'rm: this is a link page, there is nothing here to delete. Nice try.',
+      started: 'started', notStarted: 'not started'
+    }
+  };
+  function tt(k){ var d = TT[lang] || TT.fa; return d[k] != null ? d[k] : TT.en[k]; }
   var TERM_HELP = [
-    ['help', 'show this list'], ['whoami', 'who is behind this page'], ['links', 'all my links'],
-    ['stats', 'live numbers: members, subscribers, stars'], ['latest', 'latest YouTube videos'],
-    ['posts', 'latest Telegram posts'], ['project', 'featured project'],
-    ['open <name>', 'open a link: ' + OPEN_TARGETS.join(', ')],
-    ['lang <fa|en>', 'switch language'], ['qr', 'show the QR code'], ['copy', 'copy the page link'],
-    ['ipinfo [ip]', 'lookup IP info'], ['checkhost <url>', 'check if a host is up'],
-    ['neofetch', 'system info'], ['clear', 'clear the screen'], ['exit', 'close the terminal']
+    ['help', 'descHelp'], ['whoami', 'descWhoami'], ['links', 'descLinks'],
+    ['stats', 'descStats'], ['latest', 'descLatest'],
+    ['posts', 'descPosts'], ['project', 'descProject'],
+    ['open <name>', 'descOpen'],
+    ['lang <fa|en>', 'descLang'], ['qr', 'descQr'], ['copy', 'descCopy'],
+    ['ipinfo [ip]', 'descIpinfo'], ['checkhost <url>', 'descCheckhost'],
+    ['neofetch', 'descNeofetch'], ['clear', 'descClear'], ['exit', 'descExit']
   ];
 
   var TERM = {
     help: function(){
-      termLine('Available commands', 'hl');
-      for (var i = 0; i < TERM_HELP.length; i++) termLine(['  ', { t: pad(TERM_HELP[i][0], 17), c: 'ok' }, TERM_HELP[i][1]]);
-      termLine('Tab completes, up/down browse history, Ctrl+L clears.', 'dim');
+      termLine(tt('helpTitle'), 'hl');
+      for (var i = 0; i < TERM_HELP.length; i++){
+        var d = TERM_HELP[i][1] === 'descOpen' ? tt('descOpen') + OPEN_TARGETS.join(', ') : tt(TERM_HELP[i][1]);
+        termLine(['  ', { t: pad(TERM_HELP[i][0], 17), c: 'ok' }, d]);
+      }
+      termLine(tt('helpHint'), 'dim');
     },
     whoami: function(){
       termLine(SITE.name, 'ok');
@@ -727,48 +789,48 @@
       for (var i = 0; i < TERM_LINKS.length; i++) termLine(['  ', { t: pad(TERM_LINKS[i][0], 13), c: 'ok' }, { t: TERM_LINKS[i][1], href: '/go/' + TERM_LINKS[i][0] }]);
     },
     stats: function(){
-      if (!statsData){ termLine('Still loading, try again in a second.', 'dim'); return; }
-      termLine(['  ', { t: pad('telegram', 11), c: 'ok' }, num(statsData.telegram) + ' members']);
-      termLine(['  ', { t: pad('youtube', 11), c: 'ok' }, num(statsData.youtube) + ' subscribers']);
-      termLine(['  ', { t: pad('github', 11), c: 'ok' }, num(statsData.github) + ' stars']);
+      if (!statsData){ termLine(tt('loading'), 'dim'); return; }
+      termLine(['  ', { t: pad('telegram', 11), c: 'ok' }, num(statsData.telegram) + ' ' + tt('members')]);
+      termLine(['  ', { t: pad('youtube', 11), c: 'ok' }, num(statsData.youtube) + ' ' + tt('subscribers')]);
+      termLine(['  ', { t: pad('github', 11), c: 'ok' }, num(statsData.github) + ' ' + tt('stars')]);
     },
     latest: function(){
-      if (!videos.length){ termLine('No videos available right now.', 'dim'); return; }
+      if (!videos.length){ termLine(tt('noVideos'), 'dim'); return; }
       for (var i = 0; i < videos.length; i++){
         var v = videos[i];
         termLine([(i + 1) + '. ', { t: v.title, href: '/go/video?v=' + v.id }, v.duration > 0 ? '  [' + fmtDur(v.duration) + ']' : '']);
         var meta = [];
-        if (typeof v.views === 'number') meta.push(num(v.views) + ' views');
-        if (typeof v.likes === 'number') meta.push(num(v.likes) + ' likes');
+        if (typeof v.views === 'number') meta.push(num(v.views) + ' ' + tt('views'));
+        if (typeof v.likes === 'number') meta.push(num(v.likes) + ' ' + tt('likes'));
         if (v.published) meta.push(relTime(v.published));
         termLine('   ' + meta.join(' · '), 'dim');
       }
     },
     posts: function(){
-      if (!posts.length){ termLine('No posts available right now.', 'dim'); return; }
+      if (!posts.length){ termLine(tt('noPosts'), 'dim'); return; }
       for (var i = 0; i < posts.length; i++){
         termLine(['#' + posts[i].n + '  ', { t: cut(posts[i].text, 90), href: '/go/post?p=' + posts[i].n }]);
-        termLine('     ' + [posts[i].date ? relTime(posts[i].date) : '', posts[i].views ? posts[i].views + ' views' : ''].filter(Boolean).join(' · '), 'dim');
+        termLine('     ' + [posts[i].date ? relTime(posts[i].date) : '', posts[i].views ? posts[i].views + ' ' + tt('views') : ''].filter(Boolean).join(' · '), 'dim');
       }
     },
     project: function(){
-      if (!repo){ termLine('No project data available right now.', 'dim'); return; }
+      if (!repo){ termLine(tt('noProject'), 'dim'); return; }
       termLine([{ t: repo.name, href: '/go/project', c: 'hl' }]);
       if (repo.description) termLine(repo.description);
-      termLine([repo.language ? repo.language + ' · ' : '', num(repo.stars) + ' stars · ' + num(repo.forks) + ' forks' + (repo.pushed ? ' · updated ' + relTime(repo.pushed) : '')], 'dim');
+      termLine([repo.language ? repo.language + ' · ' : '', num(repo.stars) + ' ' + tt('stars') + ' · ' + num(repo.forks) + ' ' + tt('forks') + (repo.pushed ? ' · ' + tt('updated') + ' ' + relTime(repo.pushed) : '')], 'dim');
     },
     open: function(args){
       var name = (args[0] || '').toLowerCase();
       name = TERM_ALIAS[name] || name;
-      if (OPEN_TARGETS.indexOf(name) === -1){ termLine('usage: open <' + OPEN_TARGETS.join('|') + '>', 'err'); return; }
-      termLine(['Opening ', { t: name, href: '/go/' + name }, ' …'], 'dim');
+      if (OPEN_TARGETS.indexOf(name) === -1){ termLine(tt('usageOpen') + OPEN_TARGETS.join('|') + '>', 'err'); return; }
+      termLine([tt('opening'), { t: name, href: '/go/' + name }, ' …'], 'dim');
       try { window.open('/go/' + name, '_blank', 'noopener'); } catch (e) {}
     },
     lang: function(args){
       var l = (args[0] || '').toLowerCase();
-      if (SITE.langs.indexOf(l) === -1){ termLine('usage: lang <' + SITE.langs.join('|') + '>', 'err'); return; }
+      if (SITE.langs.indexOf(l) === -1){ termLine(tt('usageLang') + SITE.langs.join('|') + '>', 'err'); return; }
       applyLang(l, true);
-      termLine('language → ' + l, 'ok');
+      termLine(tt('langSet') + l, 'ok');
     },
     qr: function(){
       closeTerm();
@@ -776,47 +838,47 @@
     },
     copy: function(){
       var link = location.origin + '/';
-      copyText(link).then(function(){ termLine('copied: ' + link, 'ok'); }).catch(function(){ termLine('copy failed: your browser blocked clipboard access', 'err'); });
+      copyText(link).then(function(){ termLine(tt('copied') + link, 'ok'); }).catch(function(){ termLine(tt('copyFail'), 'err'); });
     },
     ipinfo: function(args) {
       var ip = args[0] || '';
-      termLine(['Fetching IP info for ', {t: ip || 'your connection', c:'hl'}, '...'], 'dim');
+      termLine([tt('fetching'), {t: ip || tt('yourConn'), c:'hl'}, '...'], 'dim');
       fetch('/api/network/ipinfo' + (ip ? '?ip=' + encodeURIComponent(ip) : ''))
         .then(function(r) { return r.json(); })
         .then(function(d) {
-          if (d.error) return termLine('Error: ' + d.error, 'err');
+          if (d.error) return termLine(tt('error') + d.error, 'err');
           termLine(['IP     ', {t: d.ip, c:'ok'}]);
           termLine(['Loc    ', {t: d.country + (d.city !== 'Unknown' ? ' - ' + d.city : ''), c:'ok'}]);
           termLine(['ASN    ', {t: 'AS' + d.asn + ' (' + d.asOrganization + ')', c:'dim'}]);
         })
-        .catch(function() { termLine('Failed to reach API.', 'err'); });
+        .catch(function() { termLine(tt('apiFail'), 'err'); });
     },
     checkhost: function(args) {
       var host = args[0] || '';
-      if (!host) return termLine('usage: checkhost <domain or url>', 'err');
-      termLine(['Checking ', {t: host, c:'hl'}, ' from Cloudflare edge...'], 'dim');
+      if (!host) return termLine(tt('usageCheck'), 'err');
+      termLine([tt('checking'), {t: host, c:'hl'}, tt('edge')], 'dim');
       fetch('/api/network/checkhost?host=' + encodeURIComponent(host))
         .then(function(r) { return r.json(); })
         .then(function(d) {
           if (d.error) {
-            termLine(['Failed ', {t: d.error, c:'err'}]);
-            termLine('Time   ' + d.timeMs + 'ms', 'dim');
+            termLine([tt('failed'), {t: d.error, c:'err'}]);
+            termLine(tt('time') + '   ' + d.timeMs + 'ms', 'dim');
             return;
           }
           var ok = d.status >= 200 && d.status < 400;
-          termLine(['Status ', {t: d.status + ' ' + d.statusText, c: ok ? 'ok' : 'err'}]);
-          termLine(['Time   ', {t: d.timeMs + 'ms', c:'dim'}, ' · Server: ', {t: d.server, c:'dim'}]);
+          termLine([tt('status') + ' ', {t: d.status + ' ' + d.statusText, c: ok ? 'ok' : 'err'}]);
+          termLine([tt('time') + '   ', {t: d.timeMs + 'ms', c:'dim'}, ' · Server: ', {t: d.server, c:'dim'}]);
         })
-        .catch(function() { termLine('Failed to reach API.', 'err'); });
+        .catch(function() { termLine(tt('apiFail'), 'err'); });
     },
     neofetch: function(){
       var secs = Math.floor((Date.now() - termStart) / 1000);
       var rows = [
         ['OS', SITE.name + ' on Cloudflare Workers'], ['Host', location.host], ['Shell', 'zsh 1.0'],
-        ['Telegram', statsData ? num(statsData.telegram) + ' members' : '…'],
-        ['YouTube', statsData ? num(statsData.youtube) + ' subscribers' : '…'],
-        ['GitHub', statsData ? num(statsData.github) + ' stars' : '…'],
-        ['Language', lang], ['Uptime', secs + 's (this session)']
+        ['Telegram', statsData ? num(statsData.telegram) + ' ' + tt('members') : '…'],
+        ['YouTube', statsData ? num(statsData.youtube) + ' ' + tt('subscribers') : '…'],
+        ['GitHub', statsData ? num(statsData.github) + ' ' + tt('stars') : '…'],
+        ['Language', lang], ['Uptime', secs + 's (' + tt('session') + ')']
       ];
       termLine(SITE.user + '@devparsi', 'hl');
       termLine('---------', 'dim');
@@ -825,9 +887,9 @@
     date: function(){ termLine(new Date().toString()); },
     echo: function(args){ termLine(args.join(' ')); },
     ls: function(){ termLine(OPEN_TARGETS.join('  ')); },
-    cd: function(){ termLine('cd: nowhere to go, everything lives on one page.', 'dim'); },
-    sudo: function(){ termLine(SITE.user + ' is not in the sudoers file. This incident will be reported (to nobody).', 'err'); },
-    rm: function(){ termLine('rm: this is a link page, there is nothing here to delete. Nice try.', 'err'); },
+    cd: function(){ termLine(tt('cd'), 'dim'); },
+    sudo: function(){ termLine(SITE.user + tt('sudo'), 'err'); },
+    rm: function(){ termLine(tt('rm'), 'err'); },
     clear: function(){ termOut.innerHTML = ''; },
     exit: function(){ closeTerm(); }
   };
@@ -841,9 +903,9 @@
     var parts = line.split(/ +/);
     var name = parts[0].toLowerCase();
     if (Object.prototype.hasOwnProperty.call(TERM, name)){
-      try { TERM[name](parts.slice(1)); } catch (e) { termLine('error: ' + e.message, 'err'); }
+      try { TERM[name](parts.slice(1)); } catch (e) { termLine(tt('error') + e.message, 'err'); }
     } else {
-      termLine(name + ': command not found. Type help.', 'err');
+      termLine(name + tt('notFound'), 'err');
     }
   }
 
@@ -855,7 +917,7 @@
     if (!termBooted){
       termBooted = true;
       termLine(SITE.name + ' shell 1.0', 'hl');
-      termLine(['Type ', { t: 'help', c: 'ok' }, ' to see what I can do.'], 'dim');
+      termLine(tt('boot'), 'dim');
     }
     setTimeout(function(){ termInput.focus(); }, 30);
   }

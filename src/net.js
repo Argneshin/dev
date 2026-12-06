@@ -137,3 +137,21 @@ export function answersAllowed(ips) {
   }
   return { ok: true, reason: "" };
 }
+
+// Reject a state-changing POST that a browser sent from another origin. Local
+// dev proxies rewrite Host to loopback while the browser still sends the public
+// Origin, so that one case stays open; browsers set Sec-Fetch-Site themselves.
+export function crossSite(request) {
+  const o = request.headers.get("origin");
+  if (!o) return false;
+  try {
+    const originHost = new URL(o).host.toLowerCase();
+    const host = (request.headers.get("host") || new URL(request.url).host).toLowerCase();
+    const forwarded = (request.headers.get("x-forwarded-host") || "").split(",")[0].trim().toLowerCase();
+    const local = /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(host);
+    const sameOrigin = request.headers.get("sec-fetch-site") === "same-origin";
+    return originHost !== host && originHost !== forwarded && !local && !sameOrigin;
+  } catch (e) {
+    return true;
+  }
+}
