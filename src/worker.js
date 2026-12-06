@@ -241,7 +241,9 @@ var worker_default = {
     if (path.startsWith("/go/")) return handleGo(request, url, env, ctx);
     if (path === "/stats") return handleStatsPage(request, env);
     if (path.startsWith("/thumb/")) return handleThumb(path.slice(7));
-    if (path === "/favicon.ico") return Response.redirect(url.origin + "/logo.png", 302);
+    // relative Location: behind a proxy the request origin can be the internal
+    // address, which a browser cannot reach
+    if (path === "/favicon.ico") return new Response(null, { status: 302, headers: { location: "/logo.png" } });
     if (path === "/manifest.webmanifest") return handleManifest();
     if (path === "/robots.txt") return handleRobots(url);
     if (INDEXNOW_KEY && path === "/" + INDEXNOW_KEY + ".txt") return indexNowKeyFile();
@@ -1483,7 +1485,7 @@ function handleGo(request, url, env, ctx) {
   } else if (Object.prototype.hasOwnProperty.call(LINKS, name)) {
     target = LINKS[name];
   }
-  if (!target) return Response.redirect(url.origin + "/", 302);
+  if (!target) return new Response(null, { status: 302, headers: { location: "/" } });
   if (!isBot(request)) trackClick(env, ctx, name);
   return new Response(null, {
     status: 302,

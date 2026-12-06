@@ -65,6 +65,13 @@ main{
   .tile.social .chip .cp{ width: 10px; height: 10px; }
 }
 .chip .num{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* handles are copy targets, so on phone widths they get a little more room
+   rather than an ellipsis: "@Dev_Parsi" / "@DevParsi" used to be cut off */
+@media (max-width: 420px){
+  .tile.social{ padding-inline: .55rem; }
+  .tile.social .chip{ gap: 3px; padding: 5px 6px 5px 5px; font-size: .66rem; }
+  .tile.social .chip .cp{ width: 9px; height: 9px; }
+}
 
 /* ── Language switch ── */
 .lang{
