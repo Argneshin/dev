@@ -55,6 +55,25 @@ async function main() {
     const r = await fetch(BASE + p);
     check("route " + p + " answers 200", r.status === 200, String(r.status));
   }
+  // Identity + bilingual render checks (regressions for the footer, the
+  // document direction and the draft/noindex boundaries).
+  const homePageHtml = await home.text();
+  const sigAt = homePageHtml.indexOf("· 𝐍𝐨 𝐌𝐚𝐠𝐢𝐜");
+  const copyAt = homePageHtml.indexOf("𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧");
+  check("home page shows the signature above the copyright", sigAt !== -1 && copyAt !== -1 && sigAt < copyAt);
+  const enHome = await fetch(BASE + "/?lang=en");
+  const enHtml = await enHome.text();
+  check("the English home page is LTR with an English title", /<html lang="en" dir="ltr"/.test(enHtml) && /<title>[^<]*Arshia Mohebi/.test(enHtml), enHtml.slice(0, 0));
+  const about = await fetch(BASE + "/about?lang=en");
+  const aboutHtml = await about.text();
+  check("doc pages carry the footer and both hreflang variants", aboutHtml.indexOf("𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧") !== -1 && aboutHtml.indexOf('hreflang="fa-IR"') !== -1 && aboutHtml.indexOf('hreflang="en"') !== -1);
+  const draft = await fetch(BASE + "/blog/draft-post", { redirect: "manual" });
+  check("a draft post is not public", draft.status === 401 || draft.status === 404, String(draft.status));
+  const sitemap = await (await fetch(BASE + "/sitemap.xml")).text();
+  check("the sitemap never lists a draft", sitemap.indexOf("draft-post") === -1);
+  const robots = await (await fetch(BASE + "/robots.txt")).text();
+  check("robots.txt closes the whole /admin prefix", /Disallow: \/admin\n/.test(robots) && !/Disallow: \/admin\/\n/.test(robots));
+
   const s2 = await fetch(BASE + "/shop2", { redirect: "manual" });
   check("/shop2 redirects to /shop", s2.status === 301 && s2.headers.get("location") === "/shop", s2.status + " " + s2.headers.get("location"));
 
@@ -62,6 +81,9 @@ async function main() {
   check("/admin without credentials is 401", noAuth.status === 401, String(noAuth.status));
   const badPass = await fetch(BASE + "/admin", { headers: { authorization: "Basic " + Buffer.from("x:wrong-password-123").toString("base64") } });
   check("/admin with a wrong password is 401", badPass.status === 401, String(badPass.status));
+  const adminEn = await adminPage("/admin?tab=backup&lang=en");
+  check("the admin panel is noindex and carries the footer", /noindex/.test(adminEn.text) && adminEn.text.indexOf("𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧") !== -1);
+  check("the admin language switch keeps the selected tab", adminEn.text.indexOf('/admin?tab=backup"') !== -1 && adminEn.text.indexOf("/admin?tab=backup&lang=en") !== -1);
 
   check("webhook with a bad signature is 401", (await webhook(paidEvent("tok_aaa111", 120000), { secret: "wrong-secret" })).status === 401);
   check("webhook with a stale timestamp is 401", (await webhook(paidEvent("tok_aaa111", 120000), { ts: Math.floor(Date.now() / 1000) - 400 })).status === 401);

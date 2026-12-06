@@ -85,15 +85,20 @@ async function darametStats() {
       } catch (e) {
       }
       const total = num(d.totalAmountCount) || earn || 0;
+      // The public identity is the account configured in site.config.js, not
+      // whatever display name the Daramet profile still carries (a renamed
+      // account can keep echoing its old brand in the embed response). The
+      // link must always point at the configured profile.
+      const publicUser = DM_USER || user;
       return {
-        username: user,
-        displayname: String(d.displayname || user || "Daramet"),
+        username: publicUser,
+        displayname: String(DM_USER || d.displayname || user || "Daramet"),
         avatar: /^https:\/\//.test(String(d.avatar || "")) ? String(d.avatar) : "",
         total,
         count: num(d.totalDonateCount),
         goal,
         title,
-        link: "https://daramet.com/" + encodeURIComponent(user)
+        link: DM_LINK || "https://daramet.com/" + encodeURIComponent(publicUser)
       };
     } catch (e) {
       return null;
@@ -104,6 +109,14 @@ var EXTRA_LINKS = (SITE.links || []).filter((l) => l && /^(https?:|mailto:|tel:|
 var LANGS = (SITE.languages || ["fa", "en"]).filter((l) => l === "fa" || l === "en");
 if (!LANGS.length) LANGS = ["fa", "en"];
 var DEFAULT_LANG = LANGS.indexOf(SITE.defaultLang) !== -1 ? SITE.defaultLang : LANGS[0];
+// Footer identity: the signature sits directly above the copyright on every
+// page. site.config.js can set them; these fallbacks keep the required text
+// when a value is blank (and are what the tests assert).
+var FOOTER_SIG = String(SITE.signature || "").trim() || "· 𝐍𝐨 𝐌𝐚𝐠𝐢𝐜, 𝐍𝐨 𝐓𝐫𝐢𝐜𝐤𝐬, 𝐉𝐮𝐬𝐭 𝐃𝐞𝐯𝐏𝐚𝐫𝐬𝐢 & 𝐂𝐨𝐟𝐟𝐞𝐞";
+var FOOTER_COPY = String(SITE.copyright || "").trim() || "𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧";
+var FOOTER_CSS = ".crf{margin:1.5rem 0 .2rem;padding:0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.1rem}" +
+  ".crf .sig{margin:0;padding:0;border:0;background:none;font-size:.78rem;line-height:1.8;color:var(--muted);direction:ltr;unicode-bidi:plaintext;overflow-wrap:anywhere;max-width:100%}" +
+  ".crf .cr{margin:0;font-size:.76rem;line-height:1.8;color:var(--muted);direction:ltr;unicode-bidi:plaintext;letter-spacing:.02em}";
 function tr(v, lang) {
   if (v && typeof v === "object") return v[lang] || v[DEFAULT_LANG] || v.en || v.fa || "";
   return String(v || "");
@@ -458,7 +471,11 @@ function clientSite() {
     hub: SITE.hubCountry || "DE",
     hubLabel: SITE.hubLabel || "HQ",
     user: SITE.terminalUser || "guest",
-    signature: SITE.signature || "",
+    signature: FOOTER_SIG,
+    copyright: FOOTER_COPY,
+    // Browser-tab titles per language: a client-side switch must not leave the
+    // <title> in the other language.
+    titles: { fa: seoTitle("fa"), en: seoTitle("en") },
     cardSubtitle: SITE.cardSubtitle || ""
   };
 }
@@ -582,7 +599,8 @@ function renderHome(origin, lang, qr) {
     skip: escHtml(skipLabel(lang)),
     desc: escHtml(tr(SITE.description, lang)),
     tagline: escHtml(tr(SITE.tagline, lang)),
-    signature: escHtml(SITE.signature || ""),
+    signature: escHtml(FOOTER_SIG),
+    copyright: escHtml(FOOTER_COPY),
     terminalUser: escHtml(SITE.terminalUser || "guest"),
     telegram: escHtml(TELEGRAM_CHANNEL),
     youtube: escHtml(YOUTUBE_HANDLE),
@@ -659,7 +677,9 @@ function renderNotFound(path, lang) {
     switch: switchHtml,
     langLabel: escHtml(lang === "fa" ? "زبان" : "Language"),
     navLabel: escHtml(lang === "fa" ? "صفحه‌های اصلی" : "Main pages"),
-    css: PROSE_CSS + A11Y_CSS + NF_CSS
+    signature: escHtml(FOOTER_SIG),
+    copyright: escHtml(FOOTER_COPY),
+    css: PROSE_CSS + A11Y_CSS + NF_CSS + FOOTER_CSS
   });
 }
 // Both script-src and style-src now use a per-request nonce (added in
@@ -2916,7 +2936,7 @@ async function sendBackup(env) {
   const fd = new FormData();
   fd.append("chat_id", chat);
   fd.append("caption", "💾 بکاپ روزانه " + SITE.name + "\n" + Object.keys(b.keys).length + " کلید · " + Math.round(body.length / 1024) + " KB\nبرای بازگردانی: تنظیمات ← بازگردانی بکاپ");
-  fd.append("document", new Blob([body], { type: "application/json" }), "aslicode-backup-" + b.at.slice(0, 10) + ".json");
+  fd.append("document", new Blob([body], { type: "application/json" }), "devparsi-backup-" + b.at.slice(0, 10) + ".json");
   try {
     const r = await fetch("https://api.telegram.org/bot" + token + "/sendDocument", { method: "POST", body: fd, signal: AbortSignal.timeout(2e4) });
     return await r.json();
@@ -3534,7 +3554,9 @@ function crossSite(request) {
 }
 function handleRobots(url) {
   const base = seoBase(url);
-  const closed = "Disallow: /api/\nDisallow: /stats\nDisallow: /admin/\n";
+  // Prefix, not `/admin/`: `/admin` itself (and `/admin/content.json`) must be
+  // covered too. The panel also sends `noindex, nofollow` on every response.
+  const closed = "Disallow: /api/\nDisallow: /stats\nDisallow: /admin\n";
   const ai = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Google-Extended", "Bingbot"];
   const body = "User-agent: *\nAllow: /\n" + closed + "Disallow: /overlay\nDisallow: /go/\nDisallow: /thumb/\nDisallow: /f/\n\n" +
     "# Answer engines and AI assistants may read the public page (GEO)\n" +
@@ -4472,7 +4494,7 @@ function docShell(o) {
     '<meta property="og:site_name" content="' + escHtml(SITE.name) + '" />\n' +
     '<meta property="og:locale" content="' + (lang === "fa" ? "fa_IR" : "en_US") + '" />\n' + articleMeta +
     '<meta name="twitter:card" content="summary_large_image" />\n<meta name="twitter:title" content="' + escHtml(o.title) + '" />\n<meta name="twitter:description" content="' + escHtml(o.desc) + '" />\n<meta name="twitter:image" content="' + escHtml(base + "/og.png") + '" />\n' +
-    (o.head || "") + "<style nonce=\"{{CSP_NONCE}}\">" + PROSE_CSS + A11Y_CSS + "</style>\n" + jsonLd + "</head>\n<body>\n" +
+    (o.head || "") + "<style nonce=\"{{CSP_NONCE}}\">" + PROSE_CSS + A11Y_CSS + FOOTER_CSS + "</style>\n" + jsonLd + "</head>\n<body>\n" +
     '<a class="skip" href="#main">' + escHtml(skipLabel(lang)) + "</a>\n<div class=\"wrap\">\n" +
     '<header class="top"><a class="brand" href="' + escHtml(homeFor(lang)) + '"><img src="/logo.png" alt="" width="40" height="40" />' + escHtml(SITE.name) + '</a><div class="lang">' + langSwitch + "</div></header>\n" +
     '<nav class="pills">' + nav + "</nav>\n" +
@@ -4481,7 +4503,8 @@ function docShell(o) {
     '<a href="' + escHtml(base + "/index.md") + '">index.md</a>' +
     '<a href="' + escHtml(base + "/llms.txt") + '">llms.txt</a>' +
     '<a href="' + escHtml(base + "/sitemap.xml") + '">sitemap</a>' +
-    '<a href="' + escHtml(base + "/blog/feed.xml") + '">RSS</a></footer>\n</div>\n</body>\n</html>\n';
+    '<a href="' + escHtml(base + "/blog/feed.xml") + '">RSS</a></footer>\n' +
+    '<footer class="crf"><p class="sig">' + escHtml(FOOTER_SIG) + '</p><p class="cr">' + escHtml(FOOTER_COPY) + '</p></footer>\n</div>\n</body>\n</html>\n';
 }
 function breadcrumb(items) {
   return {
@@ -5982,9 +6005,9 @@ async function handleAdminContent(request, env) {
       '<p class="hint">' + escHtml(L("این عدد کاملاً خودکار از دارمت خوانده می‌شود؛ هیچ ورودی دستی ندارد و به این پنل وابسته نیست.", "This number is read from Daramet automatically. It has no manual entry and does not depend on this panel.")) + "</p>" +
       (dm ? '<p class="m-0-0-4"><b>' + escHtml(dm.title || DONATE_TITLE) + "</b></p>" +
         '<div class="donate-track"><span class="donate-fill" data-w="' + pct + '%"></span></div><style nonce="{{CSP_NONCE}}">.donate-fill[data-w="' + pct + '%"]{width:' + pct + '%}</style>' +
-        '<p class="adm-note" dir="ltr" class="ta-start">' + pct + "% · " + escHtml(shopPriceLabel(current)) + " / " + escHtml(shopPriceLabel(goal)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(dm.count || 0)) + " " + escHtml(L("حمایت", "donations")) + "</p>" +
+        '<p class="adm-note ta-start" dir="ltr">' + pct + "% · " + escHtml(shopPriceLabel(current)) + " / " + escHtml(shopPriceLabel(goal)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(dm.count || 0)) + " " + escHtml(L("حمایت", "donations")) + "</p>" +
         '<p class="adm-note"><a href="' + escHtml(dm.link || "https://daramet.com/DevParsi") + '" target="_blank" rel="noopener">daramet.com</a></p>'
-        : '<p class="adm-note" class="c-warn">' + escHtml(L("دارمت الان پاسخ نداد؛ آخرین مقدار ذخیره‌شده روی سایت نمایش داده می‌شود.", "Daramet did not answer; the last saved value is shown on the site.")) + "</p>") +
+        : '<p class="adm-note c-warn">' + escHtml(L("دارمت الان پاسخ نداد؛ آخرین مقدار ذخیره‌شده روی سایت نمایش داده می‌شود.", "Daramet did not answer; the last saved value is shown on the site.")) + "</p>") +
       "</div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("میان‌برهای سایت", "Site shortcuts")) + "</h2><p class=\"adm-note adm-shortcuts\">" +
       ['/', '/shop', '/projects', '/blog', '/pricing', '/entities', '/stats'].map((u) => '<a href="' + u + '" target="_blank" rel="noopener" class="fw7-link">' + u + "</a>").join("") + "</p></div>";
@@ -6078,7 +6101,7 @@ async function handleAdminContent(request, env) {
       '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ تنظیمات پرداخت", "Save payment settings")) + "</button></p></form></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("سفارش‌ها", "Orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.map((o) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(o.product_name || o.desc || o.key) + '</b><span class="sub">' + escHtml(o.kind === "shop" ? L("فروشگاه", "shop") : L("پرداخت دلخواه", "custom")) + " · " + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops">' + admStatusBadge(o.status, lang) + (o.invoice_token ? ' <a class="adm-btn ghost" href="https://noapay.org/invoice/' + escHtml(o.invoice_token) + '" target="_blank" rel="noopener">' + escHtml(L("فاکتور", "Invoice")) + "</a>" : "") + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
   } else if (tab === "guestbook") {
-    panel += '<div class="adm-box"><h2>' + escHtml(L("یادگاری‌ها", "Guestbook")) + "</h2>" + (gb.length ? '<div class="adm-list">' + gb.map((m) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(m.name || L("ناشناس", "Anonymous")) + '</b><span class="sub" dir="auto" class="ws-pre">' + escHtml(m.text || "") + " · " + escHtml(String(m.date || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops"><form method="post" action="/api/content" data-confirm="' + escHtml(L("این پیام حذف شود؟", "Delete this message?")) + '"><input type="hidden" name="action" value="guestbook.del"><input type="hidden" name="id" value="' + escHtml(m.id) + '"><input type="hidden" name="tab" value="guestbook"><input type="hidden" name="lang" value="' + escHtml(lang) + '"><button type="submit" class="adm-del">' + escHtml(L("حذف", "Delete")) + "</button></form></div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز پیامی ثبت نشده است.", "No message yet.")) + "</p>") + "</div>";
+    panel += '<div class="adm-box"><h2>' + escHtml(L("یادگاری‌ها", "Guestbook")) + "</h2>" + (gb.length         ? '<div class="adm-list">' + gb.map((m) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(m.name || L("ناشناس", "Anonymous")) + '</b><span class="sub ws-pre" dir="auto">' + escHtml(m.text || "") + " · " + escHtml(String(m.date || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops"><form method="post" action="/api/content" data-confirm="' + escHtml(L("این پیام حذف شود؟", "Delete this message?")) + '"><input type="hidden" name="action" value="guestbook.del"><input type="hidden" name="id" value="' + escHtml(m.id) + '"><input type="hidden" name="tab" value="guestbook"><input type="hidden" name="lang" value="' + escHtml(lang) + '"><button type="submit" class="adm-del">' + escHtml(L("حذف", "Delete")) + "</button></form></div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز پیامی ثبت نشده است.", "No message yet.")) + "</p>") + "</div>";
   } else if (tab === "backup") {
     panel += '<div class="adm-box"><h2>' + escHtml(L("پشتیبان‌گیری", "Backup")) + '</h2><p class="hint">' + escHtml(L("یک فایل JSON از پروژه‌ها، نوشته‌ها و محصولات فروشگاه بگیرید. این فایل شامل کلیدهای پرداخت نیست.", "Download one JSON file with projects, posts and shop products. It does not include payment keys.")) + "</p>" +
       '<p><a class="adm-btn" href="/admin/content.json" download>' + escHtml(L("دریافت فایل پشتیبان", "Download backup file")) + "</a></p>" +
@@ -6115,7 +6138,7 @@ async function handleAdminContent(request, env) {
       "<li>" + escHtml(L("این پنل با رمز STATS_PASSWORD محافظت می‌شود و در robots.txt بسته است.", "This panel is protected by STATS_PASSWORD and blocked in robots.txt.")) + "</li></ul></div>";
   }
   const html = "<!DOCTYPE html><html lang=\"" + escHtml(lang) + "\" dir=\"" + (lang === "fa" ? "rtl" : "ltr") + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-    '<meta name="robots" content="noindex,nofollow"><title>' + escHtml(L("پنل مدیریت", "Admin panel")) + " · " + escHtml(SITE.name) + "</title><style nonce=\"{{CSP_NONCE}}\">" + PROSE_CSS + ADMIN_CSS + "</style></head><body class=\"adm\">" +
+    '<meta name="robots" content="noindex,nofollow"><title>' + escHtml(L("پنل مدیریت", "Admin panel")) + " · " + escHtml(SITE.name) + "</title><style nonce=\"{{CSP_NONCE}}\">" + PROSE_CSS + ADMIN_CSS + FOOTER_CSS + "</style></head><body class=\"adm\">" +
     '<header class="adm-top"><a class="adm-brand" href="/"><img src="/logo.png" alt="" width="34" height="34">' + escHtml(SITE.name) + " <small>" + escHtml(L("پنل مدیریت", "Admin")) + "</small></a>" +
     '<nav class="adm-links"><a href="/" target="_blank" rel="noopener">' + escHtml(L("مشاهدهٔ سایت", "View site")) + '</a><a href="/stats" target="_blank" rel="noopener">' + escHtml(L("آمار کامل", "Full stats")) + "</a>" +
     '<span class="lang"><a href="' + admUrl(tab, "fa") + '"' + (lang === "fa" ? ' aria-current="true"' : "") + ' lang="fa" hreflang="fa-IR">فارسی</a><a href="' + admUrl(tab, "en") + '"' + (lang === "en" ? ' aria-current="true"' : "") + ' lang="en" hreflang="en">English</a></span></nav></header>' +
@@ -6123,6 +6146,7 @@ async function handleAdminContent(request, env) {
     (msg ? '<div class="adm-banner' + (errMsg ? " warn" : "") + '">' + escHtml(msg) + "</div>" : "") +
     (indexnowMsg ? '<div class="adm-banner warn">' + escHtml(indexnowMsg) + "</div>" : "") +
     '<div class="adm-body">' + tabs + '<section class="adm-panel" aria-label="' + escHtml(L("محتوای بخش", "Section content")) + '">' + panel + "</section></div></main>" +
+    '<footer class="crf"><p class="sig">' + escHtml(FOOTER_SIG) + '</p><p class="cr">' + escHtml(FOOTER_COPY) + '</p></footer>' +
     "<script nonce=\"{{CSP_NONCE}}\">(function(){" +
     "function feInit(root){var data=[];try{data=JSON.parse(root.getAttribute('data-fields')||'[]')||[];}catch(e){data=[];}" +
     "var list=root.querySelector('.fe-list'),hidden=root.querySelector('input[name=fields]'),cnt=root.querySelector('.cnt');" +
@@ -7130,7 +7154,7 @@ function handleSectionLlms(url, slug) {
 function agentCatalogEntries(base) {
   return [
       {
-        identifier: "urn:air:arshia.rrast.ir:site:aslicode",
+        identifier: "urn:air:arshia.rrast.ir:site:devparsi",
         displayName: "DevParsi — Arshia Mohebi",
         type: "text/html",
         url: base + "/",
@@ -7175,7 +7199,7 @@ function handleArd(url) {
 // POST /mcp speaks JSON-RPC 2.0. Every tool answers from what the pages already
 // show; nothing here writes, and there is no session to keep.
 var MCP_PROTOCOL = "2025-06-18";
-var MCP_SERVER = { name: "aslicode-site", title: "DevParsi — Arshia Mohebi", version: "1.0.0" };
+var MCP_SERVER = { name: "devparsi-site", title: "DevParsi — Arshia Mohebi", version: "1.0.0" };
 var MCP_INSTRUCTIONS = "Read-only facts from arshia.rrast.ir, the personal site of Arshia Mohebi (DevParsi), a Go developer in the Argneshin team. " +
   "get_profile says who he is and what he works with, list_links and get_link give his official links, get_contact gives his Telegram, Instagram and contact page, " +
   "and get_sections points at the about, contact and privacy pages, each also served as markdown. " +
@@ -7483,7 +7507,7 @@ function handleMcpDiscovery(url) {
   const base = seoBase(url);
   const manifest = {
     mcpServers: {
-      "aslicode-site": {
+      "devparsi-site": {
         type: "streamable-http",
         url: base + "/mcp",
         name: MCP_SERVER.title,
@@ -7730,7 +7754,7 @@ async function fetchGitHub(env) {
   }
 }
 async function fetchGitHubApi(env) {
-  const headers = { "User-Agent": "aslicode/1.0", "Accept": "application/vnd.github+json" };
+  const headers = { "User-Agent": "devparsi/1.0", "Accept": "application/vnd.github+json" };
   const ghToken = getEnv(env, "GITHUB_TOKEN");
   if (ghToken) headers["Authorization"] = "Bearer " + ghToken;
   let total = 0;

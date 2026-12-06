@@ -1,74 +1,86 @@
-# Backup and restore — November 30, 2026
+# Backup and restore — December 6, 2026
 
-Source of truth: `src/backup.js` + `handleBackup`, `handleRestorePreview`,
-`handleRestoreConfirm`, `handleContentExport` in `src/worker.js`.
+Source of truth: `src/backup.js` (format, deny-list, checksum),
+`src/restore.js` (diff planning) and, in `src/worker.js`,
+`buildBackup()`, `handleContentExport()`, `handleRestorePreview()` and the
+`content.preview` / `content.restore` actions in `handleContentPost()`.
 
-## Backup format (v2)
+## Two kinds of file
+
+| File | How to get it | What it contains |
+|---|---|---|
+| Content backup | `/admin?tab=backup` → **Download backup file**, or `GET /admin/content.json` | `{ exportedAt, source, content, shop }` — the `content:v1` and `shop:v1` values |
+| Full backup (v2) | `GET /admin/content.json?all=1` | every restorable KV key with a checksum (orders, guestbook, scores, counters, content, shop) |
+| Pre-restore copy | `GET /admin/content.json?previous=1` | the `content:v1` + `shop:v1` state saved just before the last restore |
+
+The preview accepts both the content file and the full v2 file. A full file is
+recognised by `app: "aslicode"` + a `keys` object; the `app` value is a file
+format contract kept from the previous name, not visible branding.
+
+### Full backup format (v2)
 
 ```json
 {
+  "app": "aslicode",
   "version": 2,
-  "created_at": "2026-…",
-  "site": "arshia",
-  "keys": { "<kv-key>": "<value>" },
-  "checksum": "<sha256 of the canonical sorted keys>",
-  "count": 42
+  "at": "2026-12-06T00:00:00.000Z",
+  "keyCount": 42,
+  "skippedSecretKeys": 0,
+  "checksum": "<sha256>",
+  "keys": { "<kv-key>": "<value as text>" }
 }
 ```
 
-- `version` is required; v1 files are still accepted on restore and their
-  checksum (if missing) is recomputed.
-- `checksum` is SHA-256 over `JSON.stringify(Object.keys(keys).sort())` and is
-  verified on import. A mismatched checksum is rejected before any write.
-- Size limit: 5 MB (enforced on upload).
-- Secrets are **never** present: `buildBackup()` drops `noapay:v1`,
-  `snake:key`, `tg:`, `ann:`, `idem:`, `noapay:delivery:*`,
-  `noapay:restore-pending`, `content:pre-restore:keys:v1` and any key whose name
-  starts with `noapay:order:` is kept (orders are data, not secrets).
-- Two scopes:
-  - Panel "content" backup: content, shop, projects, posts, settings.
-  - `GET /admin/content.json?all=1`: the full v2 backup including orders,
-    guestbook, scores and counters.
+- `version` is required; v1 files are still accepted (their checksum, when
+  present, is recomputed over the same canonical form).
+- `checksum` is SHA-256 of `JSON.stringify()` of the keys object with its keys
+  sorted, so JSON formatting in the file does not matter. A mismatch rejects the
+  file before any write.
+- Content/full upload limit: **2 MB** (`file.size`), checked in
+  `content.preview`.
+- Secrets are never written into a backup: `noapay:v1`, `snake:key`,
+  `content:restore-pending:v1`, `content:pre-restore:keys:v1` and every key
+  starting with `tg:`, `ann:`, `idem:` or `noapay:delivery:`.
+  Orders (`noapay:order:*`) are data, not secrets, and are kept.
 
-## Restore flow (two steps)
+## Restore flow (two steps, no JS needed)
 
-1. `POST /admin/restore` with the file: validates shape, version, checksum,
-   size and every key; returns a one-time `token` and a preview diff
-   (added / changed / removed per category).
-2. `POST /admin/restore/confirm` with the token: re-validates, takes an
-   automatic pre-restore snapshot of every key that will change, applies the
-   change, then clears caches.
+1. `POST /api/content` with `action=content.preview`, the file in the `backup`
+   field and `mode=replace|merge`. The file is validated, the diff is computed
+   for projects, posts and products, and the plan is stored in
+   `content:restore-pending:v1` with a **15-minute TTL**. The response is a
+   redirect to `/admin/restore?token=…`; nothing public has changed.
+2. The preview page shows added/changed/removed counts. The form posts
+   `action=content.restore` with that `token` and `confirm=yes` to
+   `/api/content`. The stored plan must exist and its token must match.
 
-- Token: 16 random bytes, hex, stored in `noapay:restore-pending` with a 10-minute
-  TTL, bound to the admin session that requested it.
-- The token is deleted only after a successful apply; a failed apply leaves it
-  valid so the same preview can be retried.
-- Merge mode keeps existing keys that are not in the backup; replace mode
-  overwrites only the keys present in the backup. **No key is ever deleted** by
-  a restore — deletes are not in the plan.
+- Before anything is applied, the current content and shop are copied to
+  `content:pre-restore:v1`; for a full backup each key that will change is also
+  copied to `content:pre-restore:keys:v1` with a 30-day TTL.
+- Replace mode replaces the three content lists and any shop products in the
+  file. Merge mode keeps everything with an id/slug that is not in the file.
+- A restore never deletes a KV key: keys that are not in the backup are left
+  untouched. Orders are special-cased by `restoreOrderValue()`, so a stored
+  `paid` order is never overwritten with a non-paid value.
+- The pending plan is deleted after a successful apply. A failed apply leaves it
+  valid, so the same preview can be retried.
+- The token is checked against the stored plan. Admin Basic auth is still
+  required for both the preview page and the POST.
 
-## Safety guarantees
+## Safety checks in the meantime
 
-- Pre-restore snapshot: every key that changes is copied to
-  `content:pre-restore:keys:v1` with a 30-day TTL, so a bad restore can be
-  reverted by restoring that snapshot.
-- Order safety: `restoreOrderValue()` never overwrites a stored `paid` order
-  with a non-paid value from the backup.
-- Validation rejects: missing version, unknown version, bad checksum, oversize
-  file, non-object `keys`, and any key name that is not a string.
-- Caches (`memoStore`, Daramet memo) are cleared at the end of a successful
-  restore, so stale data cannot outlive the write.
-- Audit log entry is appended with the admin id and the counts.
-
-## Rollback
-
-1. Re-run restore with the pre-restore snapshot file (it is a valid v2 backup).
-2. Or restore the automatic Telegram backup from the same day.
-3. The previous code is one `git revert` away; the Worker has no migration that
-   cannot be reversed, because old data shapes are still readable.
+- Invalid JSON, a missing/unknown version, a checksum mismatch, an oversized
+  file, or a content file without `projects`/`posts` arrays are rejected with a
+  visible error and change nothing.
+- Old `noapay:orders` is read through `legacyOrdersToRecords()`; a legacy record
+  with an unknown status is not trusted as paid.
+- The Telegram daily backup uses the same v2 document
+  (`devparsi-backup-<date>.json`) and the same deny-list.
 
 ## Tests
 
-Unit: `tests/backup.test.mjs` (8), `tests/restore.test.mjs` (4).
-Integration: `tests/integration.local.mjs` (preview token, preview page, confirm
-applies, cannot un-pay, data visible immediately, token not reusable).
+- `tests/backup.test.mjs` — secret deny-list, checksum, version ceiling, legacy
+  files.
+- `tests/restore.test.mjs` — replace/merge diffs, plan counts, no deletion.
+- `tests/integration.local.mjs` — preview → confirm, token reuse, restore does
+  not un-pay an order (against a local Worker with seeded KV).

@@ -6,9 +6,9 @@
 
 **صفحه‌ی لینک شخصی خودت؛ متحرک، رایگان، روی کلودفلر و فقط با یک فایل تنظیمات.**
 
-[English](README.md) · [گزارش مشکل](https://github.com/Argneshin/arshia/issues)
+[English](README.md) · [گزارش مشکل](https://github.com/Argneshin/dev/issues)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Argneshin/arshia)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Argneshin/dev)
 
 <img src="docs/preview-fa.png" alt="پیش‌نمایش" />
 
@@ -122,8 +122,8 @@
 </div>
 
 ```bash
-git clone https://github.com/Argneshin/arshia.git
-cd arshia
+git clone https://github.com/Argneshin/dev.git
+cd dev
 npm install
 # فایل site.config.js رو ویرایش کن و نتیجه رو روی http://localhost:8787 ببین
 npm run dev
@@ -195,7 +195,7 @@ sections: { snake: false, map: false }
 </div>
 
 ```bash
-git remote add upstream https://github.com/Argneshin/arshia.git
+git remote add upstream https://github.com/Argneshin/dev.git
 git fetch upstream
 git merge upstream/main --allow-unrelated-histories
 ```

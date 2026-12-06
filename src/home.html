@@ -119,9 +119,12 @@
           <span data-i18n="myCard">My card</span>
         </button>
       </div>
-      <div class="sig"><span class="rem">//</span> {{signature}}</div>
-      <a class="credit" href="/about">Coded by DevParsi</a>
-      <a class="credit ms-7" href="/developers" data-i18n="devLink">API &amp; MCP</a>
+      <div class="mini-links">
+        <a class="credit" href="/about" data-i18n="aboutLink">About</a>
+        <a class="credit" href="/developers" data-i18n="devLink">API &amp; MCP</a>
+      </div>
+      <p class="sig">{{signature}}</p>
+      <p class="copyright">{{copyright}}</p>
     </footer>
     </div>
 
@@ -399,7 +402,7 @@
   </dialog>
 
 <dialog id="snakeDialog" class="snake-dialog" aria-label="Snake" data-i18n-aria="dlgSnake">
-    <div class="sn-head"><h3>🐍 SNAKE</h3><span>SCORE <b id="snScore">0</b> · BEST <b id="snBest">0</b></span></div>
+    <div class="sn-head"><h3>🐍 SNAKE</h3><span><span data-i18n="snScore">SCORE</span> <b id="snScore">0</b> · <span data-i18n="snBest">BEST</span> <b id="snBest">0</b></span></div>
     <div class="sn-stage">
       <canvas id="snCv" width="440" height="440"></canvas>
       <div class="sn-over" id="snOver" hidden>

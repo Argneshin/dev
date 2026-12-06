@@ -1,6 +1,6 @@
 # DevParsi: additional permissions
 
-Required Notice: Copyright (c) 2026 DevParsi (https://github.com/Argneshin/arshia)
+Required Notice: Copyright (c) 2026 DevParsi (https://github.com/Argneshin/dev)
 
 DevParsi is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The licensor, DevParsi, also grants you the permission below. It adds to that license, and everything else the license does not allow stays forbidden.
 
@@ -23,7 +23,7 @@ You may not, without written permission from DevParsi:
 - remove the license files or the copyright notice
 - use the name, logo or branding of DevParsi in a way that suggests DevParsi made or endorses your version
 
-Only DevParsi may sell DevParsi. To ask for a commercial license, open an issue at https://github.com/Argneshin/arshia/issues. Permission counts only when DevParsi gives it in writing.
+Only DevParsi may sell DevParsi. To ask for a commercial license, open an issue at https://github.com/Argneshin/dev/issues. Permission counts only when DevParsi gives it in writing.
 
 ## Contributions
 

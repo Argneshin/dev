@@ -1871,3 +1871,21 @@ main:focus{ outline:none; }
 @keyframes adSlideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes adPulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
 @keyframes adMarquee { 0% { transform: translateX(0); } 50% { transform: translateX(4px); } 100% { transform: translateX(0); } }
+
+/* ── Footer identity: signature above the copyright, balanced and centered ── */
+footer .mini-links{ display:flex; justify-content:center; gap:.9rem; flex-wrap:wrap; }
+footer .mini-links .credit{ margin-top:.35rem; }
+footer .sig{
+  display:block; width:100%; max-width:340px; margin:.7rem auto 0; padding:0;
+  background:none; border:0; border-radius:0; box-shadow:none;
+  font-family:'Vazirmatn','Inter',sans-serif; font-size:.76rem; line-height:1.8;
+  color:var(--muted); text-align:center; direction:ltr; unicode-bidi:plaintext; overflow-wrap:anywhere;
+}
+footer .copyright{
+  margin:.1rem auto 0; font-size:.75rem; line-height:1.8; color:var(--muted);
+  text-align:center; direction:ltr; unicode-bidi:plaintext; letter-spacing:.02em;
+}
+@media (max-width:420px){
+  footer .sig{ font-size:.72rem; }
+  footer .copyright{ font-size:.71rem; }
+}

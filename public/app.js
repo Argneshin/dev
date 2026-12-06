@@ -89,7 +89,7 @@
       myCard: 'کارت من', achTitle: 'دستاوردها', achNew: 'دستاورد جدید', download: 'دانلود', share: 'اشتراک', cardMaking: 'در حال ساخت کارت…', cardErr: 'ساخت کارت ناموفق بود',
       mapTitle: 'بازدیدکننده‌ها از سراسر دنیا', mapCountries: 'کشور', mapVisits: 'بازدید', mapWeek: 'این هفته', mapYou: 'تو اینجایی',
       tipTitle: 'نکتهٔ روز لینوکس', tipCopy: 'کپی', tipNext: 'نکتهٔ بعدی',
-      snakeSubmit: 'ثبت رکورد', snakeAgain: 'دوباره', snakeReady: 'یکی از کلیدهای جهت رو بزن یا روی صفحه بکش', snakeOver: 'بازی تموم شد', snakeName: 'اسمت', snakeBoard: 'رکوردداران', snakeChamp: 'قهرمان', snakePlay: 'بازی کن و اسمت رو بالا ببر', snakeSaved: 'ثبت شد! رتبهٔ تو', snakeFail: 'ثبت نشد', idleHint: 'برای بیدار شدن تکون بده'
+      snakeSubmit: 'ثبت رکورد', snakeAgain: 'دوباره', snScore: 'امتیاز', snBest: 'رکورد', aboutLink: 'درباره', snakeReady: 'یکی از کلیدهای جهت رو بزن یا روی صفحه بکش', snakeOver: 'بازی تموم شد', snakeName: 'اسمت', snakeBoard: 'رکوردداران', snakeChamp: 'قهرمان', snakePlay: 'بازی کن و اسمت رو بالا ببر', snakeSaved: 'ثبت شد! رتبهٔ تو', snakeFail: 'ثبت نشد', idleHint: 'برای بیدار شدن تکون بده'
     },
     en: {
       telegram: 'Telegram', youtube: 'YouTube', instagram: 'Instagram', github: 'GitHub',
@@ -110,7 +110,7 @@
       myCard: 'My card', achTitle: 'Achievements', achNew: 'New achievement', download: 'Download', share: 'Share', cardMaking: 'Making your card…', cardErr: 'Could not make the card',
       mapTitle: 'Visitors around the world', mapCountries: 'countries', mapVisits: 'visits', mapWeek: 'this week', mapYou: 'you are here',
       tipTitle: 'Linux tip of the day', tipCopy: 'Copy', tipNext: 'Next tip',
-      snakeSubmit: 'Submit score', snakeAgain: 'Play again', snakeReady: 'Press an arrow key or swipe to start', snakeOver: 'Game over', snakeName: 'Your name', snakeBoard: 'Top players', snakeChamp: 'Champion', snakePlay: 'Play and climb the board', snakeSaved: 'Saved! Your rank', snakeFail: 'Could not save', idleHint: 'move to wake up'
+      snakeSubmit: 'Submit score', snakeAgain: 'Play again', snScore: 'SCORE', snBest: 'BEST', aboutLink: 'About', snakeReady: 'Press an arrow key or swipe to start', snakeOver: 'Game over', snakeName: 'Your name', snakeBoard: 'Top players', snakeChamp: 'Champion', snakePlay: 'Play and climb the board', snakeSaved: 'Saved! Your rank', snakeFail: 'Could not save', idleHint: 'move to wake up'
     }
   };
 
@@ -818,7 +818,7 @@
         ['GitHub', statsData ? num(statsData.github) + ' stars' : '…'],
         ['Language', lang], ['Uptime', secs + 's (this session)']
       ];
-      termLine(SITE.user + '@aslicode', 'hl');
+      termLine(SITE.user + '@devparsi', 'hl');
       termLine('---------', 'dim');
       for (var i = 0; i < rows.length; i++) termLine([{ t: pad(rows[i][0], 10), c: 'ok' }, rows[i][1]]);
     },
@@ -921,6 +921,19 @@
     var d = document.documentElement;
     d.lang = lang; d.dir = lang === 'fa' ? 'rtl' : 'ltr'; d.setAttribute('data-lang', lang);
     var dict = I18N[lang];
+
+    // The tab title follows the chosen language, not only the server render.
+    if (SITE.titles && SITE.titles[lang]) document.title = SITE.titles[lang];
+    // On an explicit switch, keep the address in sync (other query parameters
+    // stay untouched) so reload, share and canonical links agree with the page.
+    if (animate){
+      try {
+        var qs = new URLSearchParams(location.search);
+        if (lang === SITE.defaultLang) qs.delete('lang'); else qs.set('lang', lang);
+        var q = qs.toString();
+        history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+      } catch (e) {}
+    }
 
     var els = document.querySelectorAll('[data-i18n]');
     for (var i = 0; i < els.length; i++){
@@ -1290,7 +1303,7 @@
     var steps = [
       function(){ return '<span class="hl">' + esc(SITE.name) + '</span> bootloader v1.0'; },
       function(){ return OK + 'loaded kernel modules'; },
-      function(){ return OK + 'mounted /dev/aslicode'; },
+      function(){ return OK + 'mounted /dev/devparsi'; },
       function(){ return OK + 'started network: tunnel0 up' + (ME && safeTag(ME.colo) ? ' via ' + safeTag(ME.colo) : ''); },
       function(){ return OK + 'resolving ' + esc(location.host) + (ME && safeTag(ME.country) ? ' for ' + safeTag(ME.country) : '') + ' ...'; },
       function(){ return OK + 'reached target: <span class="hl">welcome</span>'; }

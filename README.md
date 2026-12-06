@@ -6,9 +6,9 @@
 
 **Your own animated link page. Free, on Cloudflare, with one config file.**
 
-[فارسی](README.fa.md) · [Report a bug](https://github.com/Argneshin/arshia/issues)
+[فارسی](README.fa.md) · [Report a bug](https://github.com/Argneshin/dev/issues)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Argneshin/arshia)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Argneshin/dev)
 
 <img src="docs/preview-en.png" alt="Screenshot" />
 
@@ -118,8 +118,8 @@ You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a 
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-git clone https://github.com/Argneshin/arshia.git
-cd arshia
+git clone https://github.com/Argneshin/dev.git
+cd dev
 npm install
 # edit site.config.js, then look at it on http://localhost:8787
 npm run dev
@@ -181,7 +181,7 @@ To start the bot, set the two Telegram secrets and `STATS_PASSWORD`, then open `
 Deployed with one click: in your copy, add this repository as a second remote and merge.
 
 ```bash
-git remote add upstream https://github.com/Argneshin/arshia.git
+git remote add upstream https://github.com/Argneshin/dev.git
 git fetch upstream
 git merge upstream/main --allow-unrelated-histories
 ```

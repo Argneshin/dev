@@ -4,6 +4,8 @@ A link page on one Cloudflare Worker with static assets. No framework, no build 
 
 **License:** PolyForm Noncommercial with `LICENSE-PERMISSIONS.md`: changes are fine, selling is not. Keep the license files and copyright lines.
 
+**Branding:** the visible identity is `DevParsi` (organisation `Argneshin`), Telegram `@Dev_Parsi` / `https://t.me/Dev_Parsi`. Every shell (`src/home.html`, the doc shell, `/admin`, the 404) ends with the two footer lines from `site.config.js` (`signature` directly above `copyright`); do not add other attribution. Do **not** rename the internal contracts that production depends on: the deployed Worker name `aslicode` in `wrangler.jsonc`, the `STATS_KV` binding, the backup `app: "aslicode"` file-format value, the `:aslicode-webhook` bot signing salt, `noapay:*` / `content:*` KV keys and the NoaPay webhook URL. `tests/brand.test.mjs` enforces both sides of that rule, and `tests/i18n.test.mjs` enforces translation coverage.
+
 | Path | What |
 |---|---|
 | `site.config.js` | All personal settings. Public, so no secrets here |
@@ -29,4 +31,4 @@ Content pages: `/projects` and `/blog` (with `/blog/<slug>`, `/blog/feed.xml` an
 - Bot texts are in Persian.
 - Before finishing: `npm run check`, then `npm test`, then `npm run dev` and look at `/`, `/?lang=en` and `/overlay?demo=1`.
 
-Payment/storage helpers (pure, unit-tested): `src/orders.js` (order state machine, transitions, toman parsing, idempotency), `src/backup.js` (backup v2, secret deny-list, checksum), `src/net.js` (CheckHost SSRF guard, IP/IPv6 blocks, DoH), `src/restore.js` (merge/replace diff). Tests: `npm test` runs `tests/*.test.mjs` (33 unit). `npm run test:integration` runs `tests/integration.local.mjs` against a local `wrangler dev` with seeded KV (48 checks).
+Payment/storage helpers (pure, unit-tested): `src/orders.js` (order state machine, transitions, toman parsing, idempotency), `src/backup.js` (backup v2, secret deny-list, checksum), `src/net.js` (CheckHost SSRF guard, IP/IPv6 blocks, DoH), `src/restore.js` (merge/replace diff). Tests: `npm test` runs `tests/*.test.mjs` (43 unit, including `brand.test.mjs` and `i18n.test.mjs`). `npm run test:seed` fills a local KV with the fixtures, then `npm run test:integration` runs `tests/integration.local.mjs` against a local `wrangler dev` (58 checks).

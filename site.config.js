@@ -20,7 +20,10 @@ export default {
     fa: "لینک‌ها و پروژه‌های من",
     en: "My links and projects"
   },
-  signature: "built with love and caffeine", // small line at the bottom of the side bar
+  // Footer: two centered lines, the signature directly above the copyright.
+  // Keep them exactly as written; they are the site's signature.
+  signature: "· 𝐍𝐨 𝐌𝐚𝐠𝐢𝐜, 𝐍𝐨 𝐓𝐫𝐢𝐜𝐤𝐬, 𝐉𝐮𝐬𝐭 𝐃𝐞𝐯𝐏𝐚𝐫𝐬𝐢 & 𝐂𝐨𝐟𝐟𝐞𝐞",
+  copyright: "𝐂𝐨𝐩𝐲𝐫𝐢𝐠𝐡𝐭 © 𝐀𝐫𝐠𝐧𝐞𝐬𝐡𝐢𝐧",
   cardSubtitle: "LINKS · CODE", //     line on the visitor card image
   showCredit: true, //            small "made with DevParsi" link; false removes it
 
@@ -47,7 +50,7 @@ export default {
     sameAs: ["https://github.com/DevParsi", "https://github.com/Argneshin", "https://t.me/Dev_Parsi", "https://instagram.com/DevParsi"],
     // Public source repo of this site. Linked from /about, /llms.txt and the agent
     // instructions so coding agents can find AGENTS.md and the plugin manifest.
-    repo: "https://github.com/Argneshin/arshia",
+    repo: "https://github.com/Argneshin/dev",
     knowsAbout: ["Go", "Golang", "PHP", "JavaScript", "HTML", "CSS", "Bash", "Linux", "Ubuntu", "Debian", "Nginx", "SSH", "VPS", "VPN", "VLESS", "Xray", "WireGuard", "Telegram bots", "Telegram Bot API", "Cloudflare Workers", "Cloudflare", "DNS", "Docker", "Git", "GitHub", "MySQL", "PostgreSQL", "Redis", "Database design", "API design", "Web security", "Server security", "Performance optimization", "DevOps", "Web development", "WordPress", "Website design", "SEO", "GEO", "Answer engine optimization", "Reseller panels"],
 // The paragraph on the page (also used by /llms.txt). Keep it factual:
     // answer engines quote these lines, so no claims you cannot back up.
@@ -87,8 +90,8 @@ export default {
       {
         q: { fa: "چطور می‌شود با او تماس گرفت؟", en: "How can I contact him?" },
         a: {
-          fa: "تلگرام (t.me/DevParsi) سریع‌ترین راه است و ایمیل DevParsi@am.rrast.ir برای پیام‌های رسمی‌تر. ایشو و پول‌ریکوئست هم در گیت‌هاب سازمان Argneshin بررسی می‌شود.",
-          en: "Telegram (t.me/DevParsi) is the fastest route, and the email DevParsi@am.rrast.ir is for more formal messages. Issues and pull requests are handled on the Argneshin GitHub organisation."
+          fa: "تلگرام (t.me/Dev_Parsi) سریع‌ترین راه است و ایمیل DevParsi@am.rrast.ir برای پیام‌های رسمی‌تر. ایشو و پول‌ریکوئست هم در گیت‌هاب سازمان Argneshin بررسی می‌شود.",
+          en: "Telegram (t.me/Dev_Parsi) is the fastest route, and the email DevParsi@am.rrast.ir is for more formal messages. Issues and pull requests are handled on the Argneshin GitHub organisation."
         }
       },
       {
@@ -108,8 +111,8 @@ export default {
       {
         q: { fa: "DevParsi یعنی چه و چه کسی است؟", en: "What is DevParsi and who is it?" },
         a: {
-          fa: "DevParsi نام کاری عرشیا محبی است؛ برنامه‌نویس Go در تیم Argneshin. شکل‌های نوشتاری اصلی کد، اسلی کد، آسلی کد و Asli Code هم به همین هویت اشاره دارند.",
-          en: "DevParsi is the working name of Arshia Mohebi, a Go developer in the Argneshin team. Spellings like Asli Code, اصلی کد and اسلی کد refer to the same identity."
+          fa: "DevParsi نام کاری عرشیا محبی است؛ برنامه‌نویس Go در تیم Argneshin. این سایت و پروژه‌های عمومی منتشرشده زیر همین هویت، همه به یک نفر تعلق دارند.",
+          en: "DevParsi is the working name of Arshia Mohebi, a Go developer in the Argneshin team. This site and the public projects published under it all belong to this one identity."
         }
       },
       {
