@@ -29,6 +29,7 @@ import { parseCheckTarget, answersAllowed, ipAllowed, crossSite } from "./net.js
 import { restoreListDiff, restorePlanCounts } from "./restore.js";
 import { COMMIT, BUILD_TIME } from "./version.js";
 import { readDaramet, mergeDaramet } from "./daramet.js";
+import { safeEqual, basicPassword } from "./auth.js";
 
 // ── settings ──
 var SOCIAL = SITE.social || {};
@@ -203,7 +204,7 @@ var worker_default = {
     if (path.startsWith("/thumb/")) return handleThumb(path.slice(7));
     // relative Location: behind a proxy the request origin can be the internal
     // address, which a browser cannot reach
-    if (path === "/favicon.ico") return new Response(null, { status: 302, headers: { location: "/logo.png" } });
+    if (path === "/favicon.ico") return new Response(null, { status: 302, headers: { location: "/icon-64.png" } });
     if (path === "/manifest.webmanifest") return handleManifest();
     if (path === "/robots.txt") return handleRobots(url);
     if (INDEXNOW_KEY && path === "/" + INDEXNOW_KEY + ".txt") return indexNowKeyFile();
@@ -353,6 +354,17 @@ function scriptJson(v) {
 // Replaces {{key}} with a value in one pass, so a value can never inject another placeholder.
 function fill(template, values) {
   return template.replace(/\{\{([\w.]+)\}\}/g, (all, k) => Object.prototype.hasOwnProperty.call(values, k) ? values[k] : all);
+}
+// The two font files used above the fold are preloaded for the page's own
+// language, so the first paint does not wait for CSS parsing and the font swap
+// cannot move the layout seconds later. Only files that language needs are
+// fetched; the hashed paths are the ones /fonts.css serves.
+var FONT_PRELOAD = {
+  fa: ["/f/s/vazirmatn/v16/Dxxo8j6PP2D_kU2muijlGMWWMmk.woff2"],
+  en: ["/f/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"]
+};
+function fontPreload(lang) {
+  return (FONT_PRELOAD[lang] || FONT_PRELOAD.en).map((u) => '<link rel="preload" as="font" type="font/woff2" crossorigin href="' + u + '" />').join("");
 }
 function copyChip(text) {
   const t = escHtml(text);
@@ -549,6 +561,7 @@ function renderHome(origin, lang, qr) {
     seoDesc: escHtml(seoDesc(lang)),
     keywords: escHtml(SEO_KEYWORDS.join(", ")),
     bclang: seoLangTag(lang),
+    fontPreload: fontPreload(lang),
     ogLocale: lang === "fa" ? "fa_IR" : "en_US",
     ogLocaleAlt: lang === "fa" ? "en_US" : "fa_IR",
     pageUrl: escHtml(pageUrl),
@@ -1260,7 +1273,7 @@ function decodeEntities(s) {
   };
   return String(s).replace(/&#x([0-9a-f]+);/gi, (_, h) => cp(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => cp(parseInt(n, 10))).replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
 }
-var FONTS_URL = "https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Rajdhani:wght@700&display=swap";
+var FONTS_URL = "https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Rajdhani:wght@700&display=optional";
 async function handleFontsCss() {
   const res = await fetch(FONTS_URL, {
     headers: { "User-Agent": UA },
@@ -1453,24 +1466,11 @@ function handleGo(request, url, env, ctx) {
     headers: { location: target, "cache-control": "no-store", "x-robots-tag": "noindex" }
   });
 }
-function safeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
 function basicAuthOk(request, password) {
   const h = request.headers.get("authorization") || "";
   if (!/^basic /i.test(h)) return false;
   if (hitLimit(request, "auth", 60, 6e5)) return false;
-  try {
-    const bin = atob(h.slice(6).trim());
-    const decoded = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-    const given = decoded.slice(decoded.indexOf(":") + 1);
-    return safeEqual(given, password);
-  } catch (e) {
-    return false;
-  }
+  return safeEqual(basicPassword(h), password);
 }
 var STAT_LABELS = [["page", "Page views"]].concat(
   [["telegram", "Telegram"], ["youtube", "YouTube"], ["instagram", "Instagram"], ["github", "GitHub"]].filter((x) => LINKS[x[0]]),
@@ -1623,6 +1623,7 @@ function notifyTelegram(env, ctx, html, markup) {
   return p;
 }
 async function handleNotifyTest(request, env) {
+  if (crossSite(request)) return new Response("Forbidden", { status: 403 });
   const pass = getEnv(env, "STATS_PASSWORD");
   if (!pass || !basicAuthOk(request, pass)) {
     return new Response("Unauthorized", { status: 401, headers: { "www-authenticate": 'Basic realm="notify test"' } });
@@ -3071,6 +3072,12 @@ async function handleTelegramSetup(request, env) {
   if (!pass || !basicAuthOk(request, pass)) {
     return new Response("Unauthorized", { status: 401, headers: { "www-authenticate": 'Basic realm="telegram setup"' } });
   }
+  // Setting or removing the webhook is a state change with a side effect on
+  // the bot. A GET from a prefetcher or a cross-site image must not run it.
+  if (request.method !== "POST") {
+    return new Response("Use POST with Basic auth (add confirm=1 to remove the webhook).", { status: 405, headers: { allow: "POST" } });
+  }
+  if (crossSite(request)) return new Response("Forbidden", { status: 403 });
   const token = getEnv(env, "TELEGRAM_BOT_TOKEN");
   const chat = getEnv(env, "TELEGRAM_CHAT_ID");
   if (!token || !chat) return json({ ok: false, error: "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set" }, "no-store", 2);
@@ -3078,13 +3085,12 @@ async function handleTelegramSetup(request, env) {
   if (url.searchParams.has("remove")) {
     // Removing the webhook is a state change: POST only, from this site, and
     // only with an explicit confirmation. Pending updates are kept.
-    if (request.method !== "POST") return new Response("Use POST with confirm=1 to remove the webhook.", { status: 405, headers: { allow: "POST" } });
-    if (crossSite(request)) return new Response("Forbidden", { status: 403 });
     if (url.searchParams.get("confirm") !== "1") return json({ ok: false, error: "add confirm=1 to remove the webhook" }, "no-store", 2);
     return json({ removed: await tgApi(token, "deleteWebhook", { drop_pending_updates: false }) }, "no-store", 2);
   }
   const hook = await tgApi(token, "setWebhook", {
-    url: url.origin + "/api/telegram-webhook",
+    // The public address comes from the config, not from the request Host.
+    url: (SEO_SITE || url.origin) + "/api/telegram-webhook",
     secret_token: await tgWebhookSecret(token),
     allowed_updates: ["message", "callback_query"],
     drop_pending_updates: false
@@ -3121,7 +3127,7 @@ async function handleGetGuestbook(env, url) {
     "x-page-offset": String(offset)
   };
   const links = [];
-  const base = url ? url.origin + url.pathname : "";
+  const base = url ? seoBase(url) + url.pathname : "";
   if (base && offset + limit < total) links.push('<' + base + '?limit=' + limit + '&cursor=g1:' + (offset + limit) + '>; rel="next"');
   if (base && offset > 0) links.push('<' + base + '?limit=' + limit + '&cursor=g1:' + Math.max(0, offset - limit) + '>; rel="prev"');
   if (links.length) headers.link = links.join(", ");
@@ -3129,6 +3135,8 @@ async function handleGetGuestbook(env, url) {
   return new Response(JSON.stringify(page), { headers });
 }
 async function handlePostGuestbook(request, env, ctx) {
+  // A message is public state; a form on another origin must not write one.
+  if (crossSite(request)) return new Response("Forbidden", { status: 403 });
   if (hitLimit(request, "gb", 3, 6e5)) return tooMany();
   if (!env.STATS_KV) return new Response(JSON.stringify({ error: "KV not configured" }), { status: 500 });
   // Idempotency-Key: a retried POST with the same key returns the first result
@@ -3724,11 +3732,11 @@ var PAGES = {
 var A11Y_CSS = ".skip{position:fixed;inset-inline-start:12px;top:12px;z-index:1000;padding:.6rem 1rem;border-radius:999px;background:#fff;color:var(--link,#245f47);border:1px solid rgba(31,94,70,.18);box-shadow:0 8px 24px rgba(31,94,70,.18);font-size:.9rem;font-weight:700;text-decoration:none;transform:translateY(-160%);transition:transform .2s var(--ease,ease)}.skip:focus,.skip:focus-visible{transform:none;outline:2px solid var(--accent,#3f9e78);outline-offset:3px}main:focus{outline:none}@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}html{scroll-behavior:auto}.cursor{display:none}}";
 var PROSE_CSS = `:root{--bg:#f4faf6;--accent:#3f9e78;--accent-dark:#378c69;--link:#2b7355;--link-dark:#245f47;--surface:rgba(255,255,255,.72);--border:rgba(31,94,70,.12);--text:#1f322b;--muted:#5b7767;--ink-soft:#4f6a5d;--green-4:#e7f7ee;--shadow:0 12px 30px rgba(31,94,70,.08);--ease:cubic-bezier(.16,.8,.24,1);color-scheme:light}
 *{box-sizing:border-box}
-html{overflow-x:hidden;scroll-behavior:smooth}
+html{overflow-x:hidden;scrollbar-gutter:stable;scroll-behavior:smooth}
 body{margin:0;min-height:100vh;padding:1rem 1rem 2.6rem;background-color:var(--bg);background-image:radial-gradient(900px 520px at 12% -8%,#e2f6ea,transparent 62%),radial-gradient(760px 460px at 88% 4%,#edf7f1,transparent 60%),radial-gradient(820px 620px at 50% 108%,#e8f6ee,transparent 62%),linear-gradient(180deg,#fbfdfc,#f1f8f3);background-attachment:fixed;background-repeat:no-repeat;color:var(--text);font-family:'Vazirmatn','Inter',sans-serif;font-size:16px;line-height:1.95;-webkit-font-smoothing:antialiased}
 html[lang="en"] body{font-family:'Inter','Vazirmatn',sans-serif}
 .wrap{max-width:780px;margin:0 auto}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.35rem .15rem 1rem}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;padding:.35rem .15rem 1rem}
 .brand{display:inline-flex;align-items:center;gap:.6rem;font-weight:800;font-size:1.02rem;color:var(--text);text-decoration:none}
 .brand img{width:40px;height:40px;border-radius:12px;box-shadow:0 6px 16px rgba(31,94,70,.14)}
 .lang{display:flex;gap:2px;padding:3px;direction:ltr;border-radius:999px;background:rgba(255,255,255,.78);border:1px solid var(--border);box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
@@ -3864,8 +3872,8 @@ button:hover{background:var(--link-dark)}
 .p-badges{display:flex;flex-wrap:wrap;gap:.38rem}
 .p-badge{display:inline-flex;align-items:center;gap:.3rem;font-size:.76rem;font-weight:700;color:var(--ink-soft);background:rgba(255,255,255,.65);border:1px solid var(--border);border-radius:999px;padding:.18rem .62rem}
 .p-badge::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--accent)}
-.price-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:0 0 1.4rem}
-.price-card{display:flex;flex-direction:column;gap:.45rem;min-width:0;padding:1rem 1.05rem;border:1px solid var(--border);border-radius:20px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.78));box-shadow:var(--shadow)}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.8rem;margin:0 0 1.4rem}
+.price-card{display:flex;flex-direction:column;gap:.45rem;min-width:0;overflow-wrap:anywhere;padding:1rem 1.05rem;border:1px solid var(--border);border-radius:20px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.78));box-shadow:var(--shadow)}
 .price-card.feature{background:linear-gradient(150deg,#245f47,#2f7d5c);border-color:transparent;box-shadow:0 18px 40px rgba(31,94,70,.24);color:#fff}
 .price-card.feature .pc-icon{background:rgba(255,255,255,.16);color:#fff}
 .price-card.feature .pc-desc,.price-card.feature .pc-list li{color:rgba(255,255,255,.84)}
@@ -3896,7 +3904,7 @@ button:hover{background:var(--link-dark)}
 .steps li{position:relative;min-width:0;padding-block:.8rem;padding-inline:2.5rem .85rem;background:rgba(255,255,255,.62);border:1px solid var(--border);border-radius:16px;font-size:.8rem;line-height:1.75;color:var(--ink-soft)}
 .steps li::before{counter-increment:step;content:counter(step);position:absolute;inset-inline-start:.65rem;top:.78rem;display:flex;align-items:center;justify-content:center;width:1.4rem;height:1.4rem;border-radius:50%;background:var(--link);color:#fff;font-size:.7rem;font-weight:800}
 .p-notes{border-top:1px solid var(--border);padding-top:1rem}
-.p-notes p{font-size:.88rem;line-height:1.9;color:var(--ink-soft)}
+.p-notes p{font-size:.88rem;line-height:1.9;color:var(--ink-soft);overflow-wrap:anywhere;word-break:break-word}
 .p-faq{border-top:1px solid var(--border);padding-top:1rem}
 .faq-list{display:grid;gap:.4rem}
 .faq-item{border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.6);padding:0 .85rem}
@@ -4293,7 +4301,7 @@ async function handleRestorePreview(request, env) {
   const token = new URL(request.url).searchParams.get("token") || "";
   let plan = null;
   try { plan = await env.STATS_KV.get(RESTORE_PENDING_KEY, "json"); } catch (e) { plan = null; }
-  if (!plan || !token || plan.token !== token) {
+  if (!plan || !token || !safeEqual(String(plan.token || ""), token)) {
     return new Response("This restore preview has expired. Upload the file again.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   }
   return new Response(renderRestorePlan(plan, plan.lang === "en" ? "en" : "fa"), {
@@ -4412,7 +4420,7 @@ function docShell(o) {
     '<link rel="canonical" href="' + escHtml(url) + '" />\n' + hreflang +
     (o.md ? '<link rel="alternate" type="text/markdown" href="' + escHtml(base + o.md) + '" />\n' : "") +
     '<link rel="describedby" type="text/plain" href="' + escHtml(base + "/llms.txt") + '" />\n<link rel="manifest" href="/manifest.webmanifest" />\n' +
-    '<link rel="icon" href="/logo.png" />\n<link rel="apple-touch-icon" href="/logo.png" />\n<link rel="stylesheet" href="/fonts.css" />\n' +
+    '<link rel="icon" href="/icon-64.png" type="image/png" sizes="64x64" />\n<link rel="apple-touch-icon" href="/icon-180.png" />\n' + fontPreload(lang) + '<link rel="stylesheet" href="/fonts.css" />\n' +
     '<meta property="og:type" content="' + ogType + '" />\n<meta property="og:title" content="' + escHtml(o.title) + '" />\n' +
     '<meta property="og:description" content="' + escHtml(o.desc) + '" />\n<meta property="og:url" content="' + escHtml(url) + '" />\n' +
     '<meta property="og:image" content="' + escHtml(base + "/og.png") + '" />\n<meta property="og:image:width" content="1200" />\n<meta property="og:image:height" content="630" />\n' +
@@ -4421,7 +4429,7 @@ function docShell(o) {
     '<meta name="twitter:card" content="summary_large_image" />\n<meta name="twitter:title" content="' + escHtml(o.title) + '" />\n<meta name="twitter:description" content="' + escHtml(o.desc) + '" />\n<meta name="twitter:image" content="' + escHtml(base + "/og.png") + '" />\n' +
     (o.head || "") + "<style nonce=\"{{CSP_NONCE}}\">" + PROSE_CSS + A11Y_CSS + FOOTER_CSS + "</style>\n" + jsonLd + "</head>\n<body>\n" +
     '<a class="skip" href="#main">' + escHtml(skipLabel(lang)) + "</a>\n<div class=\"wrap\">\n" +
-    '<header class="top"><a class="brand" href="' + escHtml(homeFor(lang)) + '"><img src="/logo.png" alt="" width="40" height="40" />' + escHtml(SITE.name) + '</a><div class="lang">' + langSwitch + "</div></header>\n" +
+    '<header class="top"><a class="brand" href="' + escHtml(homeFor(lang)) + '"><picture><source srcset="/logo.webp" type="image/webp" /><img src="/logo.png" alt="" width="40" height="40" /></picture>' + escHtml(SITE.name) + '</a><div class="lang">' + langSwitch + "</div></header>\n" +
     '<nav class="pills">' + nav + "</nav>\n" +
     "<main class=\"card\" id=\"main\" tabindex=\"-1\">\n" + (eyebrow ? '<p class="eyebrow">' + escHtml(eyebrow) + "</p>\n" : "") + "<h1>" + escHtml(o.title) + "</h1>\n" + lede + o.body + "\n" + updated + "\n</main>\n" +
     '<nav class="bot" aria-label="' + escHtml(lang === "fa" ? "پیوندهای صفحه" : "Page links") + '"><a href="' + escHtml(base + "/") + '">' + escHtml(lang === "fa" ? "صفحهٔ اصلی" : "Home") + "</a>" +
@@ -5223,11 +5231,16 @@ async function noapayCreateOrder(env, draft) {
   return order;
 }
 async function noapayTransition(env, ref, to, patch) {
-  const current = await noapayGetOrder(env, ref);
-  if (!current) return { ok: false, changed: false, order: null, reason: "order not found" };
-  const res = applyTransition(current, to, patch);
-  if (res.ok && res.changed) await noapayPutOrder(env, res.order);
-  return res;
+  // Two callbacks for the same order used to read the record and write it back
+  // independently, so a slower "cancelled" could overwrite a "paid". The lock
+  // makes the read-transition-write one step per order.
+  return withKvLock(env, "noapay-order:" + ref, async () => {
+    const current = await noapayGetOrder(env, ref);
+    if (!current) return { ok: false, changed: false, order: null, reason: "order not found" };
+    const res = applyTransition(current, to, patch);
+    if (res.ok && res.changed) await noapayPutOrder(env, res.order);
+    return res;
+  });
 }
 async function noapayResolveToken(env, token) {
   if (!env || !env.STATS_KV || !isInvoiceToken(token)) return "";
@@ -5266,16 +5279,24 @@ async function noapayListRefs(env, max) {
   } while (cursor);
   return out;
 }
-// A delivery id is remembered in its own short-lived key: checking and writing
-// one value cannot race another webhook the way the old shared object did.
+// A delivery id is remembered in its own short-lived key. Checking and marking
+// are separate on purpose: the key is written only after the event has been
+// handled, so a 500 from a failed order write still lets the gateway's retry
+// through instead of being answered as a duplicate.
 async function noapayDeliverySeen(env, id) {
   if (!env || !env.STATS_KV || !id) return false;
   try {
-    if (await env.STATS_KV.get(deliveryKey(id))) return true;
+    return !!(await env.STATS_KV.get(deliveryKey(id)));
+  } catch (e) {
+    return false;
+  }
+}
+async function noapayDeliveryMark(env, id) {
+  if (!env || !env.STATS_KV || !id) return;
+  try {
     await env.STATS_KV.put(deliveryKey(id), "1", { expirationTtl: 604800 });
   } catch (e) {
   }
-  return false;
 }
 async function noapayAudit(env, entry) {
   if (!env || !env.STATS_KV) return;
@@ -5388,16 +5409,23 @@ async function handleNoaPayWebhook(request, env) {
   if (delivery && (await noapayDeliverySeen(env, delivery))) {
     return noapayWebhookOk("duplicate");
   }
+  // Every acknowledged outcome marks the delivery, so a retry of an event that
+  // was applied or intentionally ignored is not processed twice. The 500 path
+  // below deliberately does not mark it.
+  const ack = async (reason) => {
+    await noapayDeliveryMark(env, delivery);
+    return noapayWebhookOk(reason);
+  };
   const token = evt.invoice_token || (evt.data && evt.data.invoice_token) || "";
   const state = noapayEventState(evt.event, evt.status);
   // `ping` from the dashboard has no invoice: acknowledge it and stop.
-  if (!token) return noapayWebhookOk("no invoice");
+  if (!token) return ack("no invoice");
   // Only an invoice token this site indexed may change an order. A validly
   // signed event for somebody else's invoice must not create a paid order here.
   const ref = await noapayResolveToken(env, token);
   if (!ref) {
     await noapayAudit(env, { kind: "webhook", event: String(evt.event || ""), state, reason: "unknown invoice" });
-    return noapayWebhookOk("unknown invoice");
+    return ack("unknown invoice");
   }
   const order = await noapayGetOrder(env, ref);
   // The decision (paid is terminal, amount and currency must match, only the
@@ -5407,7 +5435,7 @@ async function handleNoaPayWebhook(request, env) {
     if (decision.reason !== "already paid") {
       await noapayAudit(env, { ref, kind: "webhook", event: String(evt.event || ""), state, reason: decision.reason });
     }
-    return noapayWebhookOk(decision.reason || "ignored");
+    return ack(decision.reason || "ignored");
   }
   const patch = {
     event: String(evt.event || state),
@@ -5424,7 +5452,7 @@ async function handleNoaPayWebhook(request, env) {
     const res = await noapayTransition(env, ref, state, patch);
     if (!res.ok) {
       await noapayAudit(env, { ref, kind: "webhook", event: patch.event, state, reason: res.reason });
-      return noapayWebhookOk("ignored: " + res.reason);
+      return ack("ignored: " + res.reason);
     }
   } catch (e) {
     // A failed write must not swallow a real payment: a 500 asks the gateway to
@@ -5433,6 +5461,7 @@ async function handleNoaPayWebhook(request, env) {
     return new Response("retry", { status: 500, headers: { "cache-control": "no-store" } });
   }
   await noapayAudit(env, { ref, kind: "webhook", event: patch.event, state, applied: true });
+  await noapayDeliveryMark(env, delivery);
   return noapayWebhookOk("ok");
 }
 function noapayWebhookOk(reason) {
@@ -6064,7 +6093,7 @@ async function handleAdminContent(request, env) {
   }
   const html = "<!DOCTYPE html><html lang=\"" + escHtml(lang) + "\" dir=\"" + (lang === "fa" ? "rtl" : "ltr") + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
     '<meta name="robots" content="noindex,nofollow"><title>' + escHtml(L("پنل مدیریت", "Admin panel")) + " · " + escHtml(SITE.name) + "</title><style nonce=\"{{CSP_NONCE}}\">" + PROSE_CSS + ADMIN_CSS + FOOTER_CSS + "</style></head><body class=\"adm\">" +
-    '<header class="adm-top"><a class="adm-brand" href="/"><img src="/logo.png" alt="" width="34" height="34">' + escHtml(SITE.name) + " <small>" + escHtml(L("پنل مدیریت", "Admin")) + "</small></a>" +
+    '<header class="adm-top"><a class="adm-brand" href="/"><picture><source srcset="/logo.webp" type="image/webp"><img src="/logo.png" alt="" width="34" height="34"></picture>' + escHtml(SITE.name) + " <small>" + escHtml(L("پنل مدیریت", "Admin")) + "</small></a>" +
     '<nav class="adm-links"><a href="/" target="_blank" rel="noopener">' + escHtml(L("مشاهدهٔ سایت", "View site")) + '</a><a href="/stats" target="_blank" rel="noopener">' + escHtml(L("آمار کامل", "Full stats")) + "</a>" +
     '<span class="lang"><a href="' + admUrl(tab, "fa") + '"' + (lang === "fa" ? ' aria-current="true"' : "") + ' lang="fa" hreflang="fa-IR">فارسی</a><a href="' + admUrl(tab, "en") + '"' + (lang === "en" ? ' aria-current="true"' : "") + ' lang="en" hreflang="en">English</a></span></nav></header>' +
     '<main class="adm-wrap"><div class="adm-head"><h1>' + escHtml(L("پنل مدیریت", "Admin panel")) + "</h1><p>" + escHtml(L("همهٔ کارهای سایت در یک جا: فروشگاه، پروژه‌ها، نوشته‌ها، پرداخت‌ها، یادگاری‌ها و پشتیبان.", "Everything in one place: shop, projects, posts, payments, guestbook and backups.")) + "</p></div>" +
@@ -6370,7 +6399,7 @@ async function handleContentPost(request, env, ctx) {
       if (!token || get("confirm") !== "yes") return fail("Open the preview and tick the confirmation box before restoring.");
       let plan = null;
       try { plan = await env.STATS_KV.get(RESTORE_PENDING_KEY, "json"); } catch (e) { plan = null; }
-      if (!plan || plan.token !== token) return fail("That restore preview has expired. Upload the file again.");
+      if (!plan || !token || !safeEqual(String(plan.token || ""), token)) return fail("That restore preview has expired. Upload the file again.");
       // Keep the state that is about to be replaced, in the same KV entry shape
       // the download button already produces, so it can be restored itself.
       await env.STATS_KV.put(PRE_RESTORE_KEY, JSON.stringify({ at: new Date().toISOString(), content: current, shop }));
@@ -6412,6 +6441,7 @@ async function handleContentPost(request, env, ctx) {
       // written after the content. Every value that changes is kept first, so
       // this step too can be undone for 30 days.
       let restoredKeys = 0;
+      const failedKeys = [];
       if (plan.keys && typeof plan.keys === "object") {
         const before = {};
         for (const k of Object.keys(plan.keys)) {
@@ -6430,10 +6460,18 @@ async function handleContentPost(request, env, ctx) {
             await env.STATS_KV.put(k, String(plan.keys[k]));
             restoredKeys++;
           } catch (e) {
+            failedKeys.push(k);
           }
         }
-        if (restoredKeys) {
+        if (restoredKeys || failedKeys.length) {
           await env.STATS_KV.put(PRE_RESTORE_KEYS_KEY, JSON.stringify({ at: new Date().toISOString(), source: "admin", keys: before }), { expirationTtl: 2592e3 }).catch(() => null);
+        }
+        // KV has no transaction. If one key cannot be written, stop before the
+        // content is replaced and say so, instead of reporting a clean restore.
+        // The preview stays valid and the values that did change are saved.
+        if (failedKeys.length) {
+          await noapayAudit(env, { kind: "restore", event: "restore.partial", restored: restoredKeys, failed: failedKeys.slice(0, 20) }).catch(() => null);
+          return fail("Restore stopped: " + failedKeys.length + " data key(s) could not be written. The content was not changed, the preview is still valid, and the previous values were saved.");
         }
       }
       // The lists and counters are cached for a few seconds; a restore must be

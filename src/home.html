@@ -12,8 +12,8 @@
 <meta name="language" content="{{bclang}}" />
 <meta name="theme-color" content="#f4faf6" />
 <meta name="color-scheme" content="light" />
-<link rel="icon" href="/logo.png" />
-<link rel="apple-touch-icon" href="/logo.png" />
+<link rel="icon" href="/icon-64.png" type="image/png" sizes="64x64" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
 <link rel="canonical" href="{{pageUrl}}" />
 <link rel="alternate" hreflang="fa-IR" href="{{origin}}/" />
 <link rel="alternate" hreflang="en" href="{{origin}}/?lang=en" />
@@ -22,7 +22,8 @@
 <link rel="describedby" type="text/plain" href="{{origin}}/llms.txt" />
 <link rel="ard" type="application/json" href="{{origin}}/.well-known/ard.json" />
 <link rel="manifest" href="/manifest.webmanifest" />
-<link rel="preload" as="image" href="/logo.png" />
+<link rel="preload" as="image" href="/logo.webp" type="image/webp" />
+{{fontPreload}}
 <script type="application/ld+json" nonce="{{CSP_NONCE}}">{{jsonLd}}</script>
 <meta name="apple-mobile-web-app-title" content="{{name}}" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -93,7 +94,7 @@
     <div class="side">
     <div class="profile">
       <div class="mark-wrap">
-        <img src="/logo.png" alt="{{name}}" width="320" height="320" decoding="async" fetchpriority="high" />
+        <picture><source srcset="/logo.webp" type="image/webp" /><img src="/logo.png" alt="{{name}}" width="320" height="320" fetchpriority="high" /></picture>
       </div>
       <h1>{{name}}</h1>
       <p class="tagline pending" id="tagline">{{tagline}}<span class="cursor"></span></p>
@@ -271,7 +272,7 @@
         </div>
         <a class="vlink" id="vlink" href="/go/youtube" target="_blank" rel="noopener">
           <span class="thumb">
-            <img alt="" decoding="async" />
+            <img alt="" loading="lazy" decoding="async" />
             <span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span>
             <span class="vdur"></span>
           </span>

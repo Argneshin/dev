@@ -35,7 +35,7 @@ html,body{
   -webkit-font-smoothing: antialiased;
 }
 /* overflow-x only on <html>: hidden on <body> too would turn it into a scroll container and break position:sticky */
-html{ overflow-x: hidden; }
+html{ overflow-x: hidden; scrollbar-gutter: stable; }
 body{ overflow-x: clip; }
 html[data-lang="en"] body{ font-family: 'Inter', 'Vazirmatn', sans-serif; }
 
@@ -119,6 +119,7 @@ main{
   0%,100%{ opacity:.7; transform: scale(1); }
   50%{ opacity:1; transform: scale(1.08); }
 }
+.mark-wrap picture,.brand picture,.adm-brand picture{display:contents}
 .mark-wrap img, .mark-wrap svg{
   position:relative; width:100%; height:100%; object-fit:contain; display:block;
   filter: drop-shadow(0 8px 16px rgba(31,94,70,0.20));

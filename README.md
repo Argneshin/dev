@@ -64,7 +64,7 @@ The NoaPay API key and webhook secret are edited at `/admin?tab=payments` and st
 
 ### SEO, structured data and keyword coverage
 
-The site has a sitemap, `robots.txt`, `llms.txt`, `index.md`, per-page `.md` twins, a schema map, JSON-LD, an OpenAPI document and an agent card. `/entities`, `/entities.md` and `/keywords.txt` are generated from one source, [`src/lexicon.js`](src/lexicon.js): 1,224 unique terms across 17 topic groups and 5 entities (the person, DevParsi, GAMAG, Argneshin and Roorast), including Persian and English spellings.
+The site has a sitemap, `robots.txt`, `llms.txt`, `index.md`, per-page `.md` twins, a schema map, JSON-LD, an OpenAPI document and an agent card. `/entities`, `/entities.md` and `/keywords.txt` are generated from one source, [`src/lexicon.js`](src/lexicon.js): 1,157 unique terms across 17 topic groups and 5 entities (the person, DevParsi, GAMAG, Argneshin and Roorast), including Persian and English spellings.
 
 What was actually done with those words, what was not, and every term are in [docs/keywords.md](docs/keywords.md). The short honest version: the terms are used in visible copy, entity pages, structured data and machine-readable files; no ranking, Search Console coverage or third-party placement is claimed here.
 

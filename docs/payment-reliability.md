@@ -68,6 +68,9 @@ existing request guard, server-side via the order record).
   acknowledged (`200`) but ignored, and the decision is written to the audit log.
 - Write failures return 500 so NoaPay retries; the delivery key is not written
   in that case, so the retry is not treated as a duplicate.
+- Concurrency: the `pending → paid` transition runs inside the `LOCK_DO`
+  Durable Object lock (`noapayTransition`), so concurrent deliveries for the
+  same ref are serialised across isolates; the second observes `already paid`.
 
 ## Cron reconciliation
 

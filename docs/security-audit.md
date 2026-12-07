@@ -38,7 +38,7 @@ the local build scripts. No production traffic was changed.
 
 ## Security headers observed (local)
 
-`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy:
+`X-Content-Type-Options: nosniff`, no `X-Frame-Options` header (clickjacking is covered by CSP `frame-ancestors 'self'`), `Referrer-Policy:
 strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(),
 geolocation=()`, `X-Robots-Tag: noindex` on admin. CSP is present and unchanged.
 CORS is not set (same-origin only), which is correct for this site.

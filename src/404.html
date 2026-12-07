@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#f4faf6" />
 <title>{{title}}</title>
-<link rel="icon" href="/logo.png" />
+<link rel="icon" href="/icon-64.png" type="image/png" sizes="64x64" />
 <link rel="stylesheet" href="/fonts.css" />
 <style nonce="{{CSP_NONCE}}">{{css}}</style>
 </head>
@@ -15,7 +15,7 @@
 <a class="skip" href="#main">{{skip}}</a>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="{{home}}"><img src="/logo.png" alt="" width="40" height="40" />{{name}}</a>
+    <a class="brand" href="{{home}}"><picture><source srcset="/logo.webp" type="image/webp" /><img src="/logo.png" alt="" width="40" height="40" /></picture>{{name}}</a>
     <div class="lang" role="group" aria-label="{{langLabel}}">{{switch}}</div>
   </header>
   <main id="main" tabindex="-1" class="card">

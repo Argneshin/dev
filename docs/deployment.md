@@ -19,8 +19,7 @@ A single Durable Object (`LOCK_DO`, class `LockDO`) is used as a cross-isolate l
 | Name | Used by | Notes |
 |---|---|---|
 | `STATS_PASSWORD` | admin panel | Basic auth password |
-| `NOAPAY_API_KEY` | invoice creation, status polling | NoaPay merchant key |
-| `NOAPAY_WEBHOOK_SECRET` | webhook HMAC | Must match the value configured in NoaPay |
+| (KV `noapay:v1`) | invoice creation, status polling, webhook HMAC | NoaPay `apiKey` and `webhookSecret` are stored in KV under `noapay:v1` and edited from `/admin` (masked, never echoed); they are **not** Worker secrets/env vars. Set them before taking payments.
 | `TELEGRAM_BOT_TOKEN` | Telegram setup, backup delivery, notify | Optional |
 | `TELEGRAM_CHAT_ID` | backup delivery | Optional |
 | `INDEXNOW_KEY` | IndexNow submission | Optional; `INDEXNOW_DISABLED=1` skips submission |
@@ -69,8 +68,8 @@ Then `node tests/integration.local.mjs` (expects `BASE=http://127.0.0.1:3001`).
 ## Deploy steps
 
 1. `npm run check` (must print `OK`).
-2. `npm test` (43 unit tests, including branding and translation coverage).
-3. `npm run test:seed`, start the local Worker as above, then `npm run test:integration` (58 checks).
+2. `npm test` (63 unit tests, including branding, translation and auth coverage).
+3. `npm run test:seed`, start the local Worker as above, then `npm run test:integration` (70 checks).
 4. `npx wrangler deploy`.
 5. Smoke-test the production routes listed in [production-test-report.md](production-test-report.md).
 6. Check the Cloudflare dashboard for the Cron trigger and the KV namespace.

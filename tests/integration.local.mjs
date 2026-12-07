@@ -8,6 +8,7 @@ const SECRET = "test-webhook-secret";
 const AUTH = "Basic " + Buffer.from("admin:" + PASS).toString("base64");
 const ORDER1 = "aaaabbbbccccdddd0000ffff";
 const ORDER2 = "111122223333444455556666";
+const ORDER3 = "999988887777666655554444";
 
 const results = [];
 function check(name, ok, detail) {
@@ -240,6 +241,23 @@ async function main() {
 
   const notifyGet = await fetch(BASE + "/api/notify-test", { headers: { authorization: AUTH } });
   check("GET on the notify endpoint is 405", notifyGet.status === 405, String(notifyGet.status));
+
+  // Setting or removing the Telegram webhook changes the bot's state. It must
+  // not run from a prefetcher or a cross-site image, so a GET is refused even
+  // with valid admin credentials.
+  const tgGet = await fetch(BASE + "/api/telegram-setup", { headers: { authorization: AUTH } });
+  check("GET on the Telegram setup endpoint is 405", tgGet.status === 405, String(tgGet.status));
+
+  // Eight simultaneous callbacks for one order: the per-order lock must make
+  // exactly one paid transition, not one per request.
+  const concurrent = await Promise.all(
+    Array.from({ length: 8 }, (_, i) => webhook(paidEvent("tok_ccc333", 70000), { delivery: "dlv-" + stamp + "-conc-" + i }))
+  );
+  check("all concurrent paid callbacks are acknowledged", concurrent.every((r) => r.status === 200), concurrent.map((r) => r.status).join(","));
+  const audit = await (await fetch(BASE + "/admin/content.json?all=1", { headers: { authorization: AUTH } })).json();
+  const concOrder = JSON.parse(audit.keys["noapay:order:" + ORDER3]);
+  const paidSteps = (concOrder.history || []).filter((h) => h.to === "paid");
+  check("concurrent callbacks leave one paid transition", concOrder.status === "paid" && paidSteps.length === 1, concOrder.status + " paid steps " + paidSteps.length);
 
   for (const host of ["127.0.0.1", "http://10.0.0.1", "http://169.254.169.254/latest/meta-data", "intranet", "https://example.com:8080", "http://[::1]/"]) {
     const r = await fetch(BASE + "/api/network/checkhost?host=" + encodeURIComponent(host));
