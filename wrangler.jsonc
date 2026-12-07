@@ -11,7 +11,7 @@
   // No id needed: Cloudflare creates the KV namespace on the first deploy
   "kv_namespaces": [{ "binding": "STATS_KV","id": "186081d6ee8348f89f9ac781849e9228" }],
   "durable_objects": { "bindings": [{ "name": "LOCK_DO", "class_name": "LockDO" }] },
-  "migrations": [{ "tag": "v1", "new_classes": ["LockDO"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LockDO"] }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }
