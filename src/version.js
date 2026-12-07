@@ -1,4 +1,4 @@
 // Stamped by scripts/stamp-version.mjs before each deploy.
 // COMMIT is the git SHA of the deployed source; BUILD_TIME is when it was stamped.
-export const COMMIT = "c6f5f1f8dd6ce864ae25b95a5bddcac65bd0c0d5";
-export const BUILD_TIME = "2026-12-07T08:30:18.905Z";
+export const COMMIT = "ef2d4b0e226405a41d9f5ad95903c7055ca35b85";
+export const BUILD_TIME = "2026-12-07T09:27:30.026Z";
