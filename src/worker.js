@@ -327,6 +327,26 @@ var worker_default = {
       const ad = await getAd(env);
       page = page.replace("window.AD=null", () => "window.AD=" + scriptJson(ad));
     } catch (e) { }
+    // Populate featured product card from shop KV (admin-controlled).
+    try {
+      const shop = await getShop(env);
+      const L = (fa, en) => lang === "fa" ? fa : en;
+      let fpHtml = "";
+      const fp = shop.featuredId ? shop.products.filter((p) => p.id === shop.featuredId)[0] : null;
+      if (fp && fp.active) {
+        const name = escHtml(tr(fp.name, lang) || tr(fp.name, "en") || tr(fp.name, "fa") || fp.id);
+        const desc = escHtml(tr(fp.desc, lang) || tr(fp.desc, "en") || tr(fp.desc, "fa") || "");
+        const price = escHtml(shopPriceLabel(fp.price));
+        const mode = fp.mode === "redirect" ? L("هدایت به فروشگاه", "Open store") : L("خرید", "Buy");
+        fpHtml = '<section class="project" data-c="79,191,146" data-d=".55s" aria-label="Featured product"><span class="edge"></span>' +
+          '<span class="ptop2"><span class="clabel"><i class="cpulse"></i><span data-i18n="featuredProduct">' + escHtml(L("محصول منتخب", "Featured product")) + '</span></span></span>' +
+          '<span class="pname"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 10.5a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H7"/></svg><b>' + name + "</b></span>" +
+          (desc ? '<span class="pdesc" dir="auto">' + desc + "</span>" : "") +
+          '<span class="pmeta"><span class="pchip"><b class="num">' + price + '</b><span class="unit">' + escHtml(L("تومان", "Toman")) + '</span></span></span>' +
+          '<a class="dbtn main" href="/shop" style="margin-top:8px;display:inline-block">' + mode + "</a></section>";
+      }
+      page = page.replace("{{featuredProductHtml}}", () => fpHtml);
+    } catch (e) { page = page.replace("{{featuredProductHtml}}", () => ""); }
     return new Response(page, {
       headers: {
         "content-type": "text/html; charset=UTF-8",
@@ -4552,7 +4572,8 @@ var SHOP_FIELD_PRESETS = {
 var SHOP_TYPES = ["text", "tel", "email", "url", "number", "textarea"];
 var SHOP_EMPTY = {
   products: [],
-  custom: { enabled: false, min: 1000, title: { fa: "", en: "" }, desc: { fa: "", en: "" }, fields: [] }
+  custom: { enabled: false, min: 1000, title: { fa: "", en: "" }, desc: { fa: "", en: "" }, fields: [] },
+  featuredId: ""
 };
 function shopLang(lang, fa, en) { return lang === "fa" ? fa : en; }
 function shopInt(v, min, max) {
@@ -4617,7 +4638,8 @@ function normShop(raw) {
     desc: { fa: String(tr(cu.desc, "fa") || "").slice(0, 400), en: String(tr(cu.desc, "en") || "").slice(0, 400) },
     fields: shopFields(cu.fields)
   };
-  return { products, custom };
+  const featuredId = /^[a-z0-9-]{1,40}$/.test(String(c.featuredId || "")) ? String(c.featuredId) : "";
+  return { products, custom, featuredId };
 }
 // Distinguish "no catalogue has been published" from "the catalogue could not
 // be read": both used to return an empty shop and look identical on the page.
@@ -5982,6 +6004,11 @@ async function handleAdminContent(request, env) {
     } else {
       panel += '<p class="adm-note">' + escHtml(L("هنوز محصولی ساخته نشده است. فرم زیر را پر کنید.", "No product yet. Fill the form below.")) + "</p>";
     }
+    panel += '<div class="adm-box"><h2>' + escHtml(L("محصول منتخب صفحهٔ اصلی", "Featured product on home")) + '</h2><p class="hint">' + escHtml(L("یک محصول فعال را به‌عنوان محصول منتخب صفحهٔ اصلی انتخاب کنید. فقط محصولات فعال و منتشرشده قابل انتخاب‌اند.", "Choose an active product as the featured product on the home page. Only active products can be selected.")) + "</p>" +
+      '<form method="post" action="/api/content" class="adm-form"><input type="hidden" name="action" value="product.featured"><input type="hidden" name="tab" value="products"><input type="hidden" name="lang" value="' + escHtml(lang) + '">' +
+      '<label for="af-featured">' + escHtml(L("محصول منتخب", "Featured product")) + '</label><select id="af-featured" name="fid"><option value="">' + escHtml(L("هیچ‌کدام", "None")) + '</option>' +
+      shop.products.filter((p) => p.active).map((p) => '<option value="' + escHtml(p.id) + '"' + (shop.featuredId === p.id ? " selected" : "") + '>' + escHtml(tr(p.name, lang) || tr(p.name, "en") || tr(p.name, "fa") || p.id) + " — " + escHtml(shopPriceLabel(p.price)) + " " + escHtml(L("تومان", "Toman")) + '</option>').join("") +
+      '</select><p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ محصول منتخب", "Save featured product")) + "</button></p></form></div>";
     panel += '<details class="adm-box" id="new-product"><summary>' + escHtml(L("ساخت محصول جدید", "Create a new product")) + "</summary>" + adminProductForm(null, lang, true) + "</details>";
     if (shop.products.length) {
       panel += '<h3 class="m-14-0-5">' + escHtml(L("ویرایش محصولات", "Edit products")) + "</h3>";
@@ -6269,10 +6296,19 @@ async function handleContentPost(request, env, ctx) {
       shopUrls = true;
       msg = p.active ? "Product is live." : "Product hidden.";
     } else if (action === "product.del") {
+      if (shop.featuredId === get("id")) shop.featuredId = "";
       shop.products = shop.products.filter((p) => p.id !== get("id"));
       shopChanged = true;
       shopUrls = true;
       msg = "Product removed.";
+    } else if (action === "product.featured") {
+      const fid = get("fid");
+      const p = fid ? shop.products.filter((x) => x.id === fid)[0] : null;
+      if (fid && (!p || !p.active)) return fail("Pick an active product first.");
+      shop.featuredId = fid;
+      shopChanged = true;
+      shopUrls = true;
+      msg = fid ? "Featured product updated." : "Featured product cleared.";
     } else if (action === "custom.save") {
       let fields = [];
       try {
