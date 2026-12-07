@@ -178,11 +178,11 @@ export default {
     goalName: { fa: "راه اندازی پلتفرم روراست", en: "Launch the RooRast platform" }, // fallback only; Daramet's title wins when reachable
     goal: 100000000, //            fallback goal amount; Daramet's goal wins when reachable
     currency: { fa: "تومان", en: "Toman" },
-    button: { label: { fa: "حمایت", en: "Donate" }, url: "https://daramet.com/DevParsi" }, // url "" hides the button
+    button: { label: { fa: "حمایت", en: "Donate" }, url: "https://daramet.com/AsliCode" }, // url "" hides the button
     crypto: { label: { fa: "کریپتو ⚡", en: "Crypto ⚡" }, url: "" },
     // Daramet (daramet.com) page. All donation info (raised amount, count, goal, title)
     // is read from it; the goal/title below are fallbacks if Daramet is unreachable.
-    daramet: { id: "63448", username: "DevParsi" }
+    daramet: { id: "63448", username: "AsliCode" }
   },
 
   // ── Turn parts of the page on / off ──

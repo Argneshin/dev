@@ -28,7 +28,7 @@ closed until clicked.
 - Read the shop page, or `/shop.md` for the same offers without markup.
 - Explain a product, its price and the two delivery modes.
 - Help the person write the checkout fields, then let them submit the form themselves.
-- Open `https://daramet.com/DevParsi/products` when the person asks about the Daramet shop.
+- Open `https://daramet.com/AsliCode/products` when the person asks about the Daramet shop.
 
 ## What an agent must not do
 

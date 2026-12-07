@@ -586,6 +586,7 @@ function renderHome(origin, lang, qr) {
     darametLink: escHtml(DM_LINK),
     darametName: escHtml(DM_USER || "Daramet"),
     darametHidden: DM_ON ? "" : " hidden",
+    darametShopUrl: escHtml(DM_LINK ? DM_LINK + "/products" : ("https://daramet.com/" + encodeURIComponent(DM_USER || "") + "/products")),
     goalName: escHtml(tr(DONATE.goalName, lang) || tr(DONATE.title, lang)),
     currency: escHtml(tr(DONATE.currency, lang)),
     donateButton: escHtml(DONATE.button ? tr(DONATE.button.label, lang) : ""),
@@ -4856,13 +4857,13 @@ async function handleShopPage(request, url, env) {
       body += "<h2>" + escHtml(S("هنوز محصولی در فروشگاه این سایت منتشر نشده", "No product has been published on this site's shop yet")) + "</h2>" +
         '<p>' + escHtml(S("محصولات تازه به‌زودی اینجا نمایش داده می‌شوند.", "New products will appear here soon.")) + "</p>";
     }
-    body += '<p class="np-actions"><a class="act" href="https://daramet.com/DevParsi/products" target="_blank" rel="noopener">' +
+    body += '<p class="np-actions"><a class="act" href="' + escHtml(DM_LINK ? DM_LINK + "/products" : "") + '" target="_blank" rel="noopener">' +
       escHtml(S("دیدن محصولات در دارمت (سایت جدا)", "View products on Daramet (separate site)")) + "</a>" +
       '<a class="act shop-alt" href="' + escHtml(pricingUrl) + '">' + escHtml(S("قیمت‌ها در این سایت", "Prices on this site")) + "</a></p>" +
       "</section>";
   }
   if (products.length) {
-    body += '<p class="shop-daramet"><a class="act" href="https://daramet.com/DevParsi/products" target="_blank" rel="noopener">' +
+    body += '<p class="shop-daramet"><a class="act" href="' + escHtml(DM_LINK ? DM_LINK + "/products" : "") + '" target="_blank" rel="noopener">' +
       escHtml(S("محصولات بیشتر در فروشگاه دارمت (سایت جدا) ←", "More products on the Daramet shop (separate site) →")) + "</a></p>" +
       '<p class="muted small">' + escHtml(S("پرداخت و پشتیبانی سفارش‌های دارمت در خود دارمت انجام می‌شود.", "Daramet orders and their support are handled on Daramet.")) + "</p>";
   }
