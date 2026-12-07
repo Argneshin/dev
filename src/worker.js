@@ -343,7 +343,7 @@ var worker_default = {
           '<span class="pname"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 10.5a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H7"/></svg><b>' + name + "</b></span>" +
           (desc ? '<span class="pdesc" dir="auto">' + desc + "</span>" : "") +
           '<span class="pmeta"><span class="pchip"><b class="num">' + price + '</b><span class="unit">' + escHtml(L("تومان", "Toman")) + '</span></span></span>' +
-          '<a class="dbtn main" href="/shop" style="margin-top:8px;display:inline-block">' + mode + "</a></section>";
+          '<a class="dbtn main" href="/shop" style="margin-top:8px;display:inline-block" data-i18n="' + (fp.mode === "redirect" ? "featuredOpenStore" : "featuredBuy") + '">' + mode + "</a></section>";
       }
       page = page.replace("{{featuredProductHtml}}", () => fpHtml);
     } catch (e) { page = page.replace("{{featuredProductHtml}}", () => ""); }
