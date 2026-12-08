@@ -253,14 +253,6 @@
           <span data-i18n="navDarametShop">فروشگاه دارمت</span>
           <svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
         </a>
-        <a class="price-teaser" href="/pricing" data-path="/pricing">
-          <span class="pt-main">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.2a3 3 0 0 0-3-1.7c-1.7 0-3 1-3 2.4 0 3.2 6 1.6 6 4.7 0 1.4-1.3 2.4-3 2.4a3.2 3.2 0 0 1-3-1.7M12 5.5v13"/></svg>
-            <span data-i18n="navPricing">قیمت‌ها و پرداخت</span>
-          </span>
-          <small data-i18n="pricingTeaserNote">بدون اشتراک، بدون هزینهٔ پنهان</small>
-          <svg class="pt-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
       </nav>
 
       <section class="video loading" id="video" data-d=".52s" aria-label="Latest videos">
@@ -294,14 +286,7 @@
         </a>
       </section>
 
-      <section class="posts" id="posts" data-c="101,196,152" data-d=".6s" hidden aria-label="Telegram channel">
-        <span class="edge"></span>
-        <div class="ptop">
-          <span class="clabel"><i class="cpulse"></i><span data-i18n="fromChannel">From the channel</span></span>
-          <a class="pall" href="/go/telegram" target="_blank" rel="noopener">@{{telegram}}</a>
-        </div>
-        <div class="plist" id="plist"></div>
-      </section>
+      {{featuredProductHtml}}
 
       <section class="posts tipcard" id="tipcard" data-c="96,180,150" data-d=".64s" aria-label="Linux tip">
         <span class="edge"></span>
@@ -338,7 +323,6 @@
         </span>
       </a>
 
-      {{featuredProductHtml}}
       <section class="quick" data-d=".68s" aria-label="More">
         {{extraLinks}}
         <a class="qrow" id="btnGuestbook" data-c="126,201,166" href="#" rel="noopener" aria-haspopup="dialog">

@@ -4486,11 +4486,15 @@ var CONTENT_KEY = "content:v1";
 var AD_KEY = "ad:v1";
 function normAd(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
+  const fa = String((c.text && c.text.fa) || "").trim().slice(0, 200);
+  const en = String((c.text && c.text.en) || "").trim().slice(0, 200);
+  const url = String(c.url || "").trim();
+  const color = String(c.color || "").trim();
   return {
-    enabled: !!c.enabled,
-    text: { fa: String((c.text && c.text.fa) || "").slice(0, 200), en: String((c.text && c.text.en) || "").slice(0, 200) },
-    url: /^https?:\/\/[^\s]+$/i.test(String(c.url || "")) ? String(c.url) : "",
-    color: /^[\d, ]+$/.test(String(c.color || "")) ? String(c.color) : "79,191,146"
+    enabled: c.enabled === true || c.enabled === "yes" || c.enabled === "true" || c.enabled === 1,
+    text: { fa, en },
+    url: /^https?:\/\/[^\s]+$/i.test(url) ? url : "",
+    color: /^[\d, ]+$/.test(color) && color.length ? color : "79,191,146"
   };
 }
 async function getAd(env) {
@@ -6184,7 +6188,9 @@ function admUrl(tab, lang) {
   return "/admin?tab=" + encodeURIComponent(tab) + (lang === "en" ? "&lang=en" : "");
 }
 function admInput(name, label, value, attrs) {
-  return '<label for="af-' + escHtml(name) + '">' + escHtml(label) + '</label><input id="af-' + escHtml(name) + '" name="' + escHtml(name) + '" type="text"' + (attrs || "") + ' value="' + escHtml(value || "") + '">';
+  const extra = attrs || "";
+  const hasType = /\stype="[^"]*"/.test(extra);
+  return '<label for="af-' + escHtml(name) + '">' + escHtml(label) + '</label><input id="af-' + escHtml(name) + '" name="' + escHtml(name) + '"' + (hasType ? "" : ' type="text"') + extra + ' value="' + escHtml(value || "") + '">';
 }
 function admArea(name, label, value) {
   return '<label for="af-' + escHtml(name) + '">' + escHtml(label) + '</label><textarea id="af-' + escHtml(name) + '" name="' + escHtml(name) + '">' + escHtml(value || "") + "</textarea>";

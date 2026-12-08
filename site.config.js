@@ -155,11 +155,11 @@ export default {
   // Members / subscribers / stars are fetched automatically.
   social: {
     telegram: "Dev_Parsi", //    public channel username (member count)
-    telegramPosts: "Argneshin", // channel whose latest message is shown on the site
+    telegramPosts: "", // channel whose latest message is shown on the site (disabled)
     youtube: "", //        hidden
     instagram: "DevParsi",
     github: "DevParsi", //          personal GitHub
-    featuredRepo: "R.RRast.ir" //       one of your GitHub repositories to show as a card, "" to hide it
+    featuredRepo: "" //       one of your GitHub repositories to show as a card, "" to hide it
   },
 
   // ── Any other link you want ──
@@ -188,8 +188,8 @@ export default {
   // ── Turn parts of the page on / off ──
   sections: {
     videos: true, //        latest YouTube videos
-    posts: true, //         latest Telegram channel posts
-    project: true, //       featured GitHub project
+    posts: false, //         latest Telegram channel posts (disabled)
+    project: false, //       featured GitHub project (disabled)
     tip: true, //           Linux tip of the day (edit the tips in public/tips.js)
     guestbook: true,
     map: true, //           visitors globe
