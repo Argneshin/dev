@@ -59,6 +59,32 @@ forever — it is logged and the owner is alerted instead.
 | View write fails after the ledger write | `500` | provider retries; the ledger is already durable, the retry repairs the view |
 | Telegram fails | unaffected | `notifyTelegram` is best effort |
 
+## Where the outcome is visible
+
+The admin panel (`/admin?tab=payments`, English: add `&lang=en`) shows two boxes
+below the NoaPay settings:
+
+- **Recent NOWPayments IPN events** — the last 15 of the 50 kept records, each
+  with time (UTC), outcome badge (accepted / rejected / duplicate / ignored),
+  payment id, price currency and reason (`price currency EUR is not USD`,
+  `malformed payment id`, `signature mismatch`, `already credited`, …), plus a
+  count per outcome. A rejected real payment is therefore visible without
+  reading Cloudflare logs. The IPN URL is printed in the box for reference.
+- **Ledger consistency** — runs `ledgerConsistency()` on page load. The legacy
+  KV value is frozen after the migration, so the check measures *coverage*: “the
+  durable ledger covers every day the legacy copy had” (normal), a list of days
+  where the durable total is **lower** than the frozen one (`legacy → durable`,
+  which means lost money or a deliberate removal and is worth a look), “durable
+  ledger not active”, or the read failure. A day that exists only in the durable
+  ledger is normal growth and is not reported as a difference.
+
+The same records feed the Telegram bot (`a:ipn`), so both views agree. The
+history is written under the durable `ipnlog` lock, so two simultaneous
+notifications cannot drop each other's row, and each record is bounded
+(`src/ipnlog.js`) before it is stored. Both boxes are inside the
+`STATS_PASSWORD`-protected page, are `noindex`, and never contain the IPN secret
+or the payload itself.
+
 ## NoaPay
 
 Existing design, audited and kept (it was already multi-layer):
@@ -110,6 +136,12 @@ Existing design, audited and kept (it was already multi-layer):
 
 ## Known limitations
 
+- IPN rows are diagnostics, not a financial record: the ledger and the
+  `crypto:v1` view remain the sources of truth. Deleting or losing
+  `crypto:ipnlog` loses history only.
+- A payment rejected *before* the body is parsed (oversized, invalid JSON) is
+  still logged, but without a payment id or currency, because the payload could
+  not be read.
 - The NOWPayments signature canonicalisation for **nested** objects (the `fee`
   object in real payloads) is not proven against a live provider callback. The
   implementation tries three variants of a deeply key-sorted string; if a real

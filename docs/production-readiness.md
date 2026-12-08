@@ -9,9 +9,9 @@ workspace. Where something was not measured, it says so.
 |---|---|---|
 | Syntax | `node --check src/*.js public/*.js tests/*.mjs` | pass |
 | Project checker | `npm run check` | `OK` |
-| Unit tests | `npm test` | **98 / 98 pass** (63 before) |
+| Unit tests | `npm test` | **107 / 107 pass** (63 before) |
 | Integration | `npm run test:seed` + `npm run test:integration` | **70 / 70 pass** |
-| IPN endpoint | `node tests/ipn.local.mjs` | **9 / 9 pass** (new) |
+| IPN endpoint + admin panel | `node tests/ipn.local.mjs` | **18 / 18 pass** (new) |
 | Bundle | `npx wrangler deploy --dry-run --outdir dist` | ok, `LockDO` resolved, 752.93 KiB gzip 179.09 KiB |
 | Dependencies | `npm audit --omit=dev` | 0 vulnerabilities |
 | Protected files | `git diff --stat -- site.config.js wrangler.jsonc src/version.js` | empty |
@@ -43,7 +43,7 @@ a live payment callback, browser accessibility runs, Lighthouse.
 | Architecture | 7/10 | one Worker with one DO and one KV; clear separation of pure modules; monolith still large |
 | Financial integrity | 8.5/10 | atomic durable ledger, event ids, terminal `paid`, amount/currency validation, recomputable views; signature canonicalisation for nested payloads unverified |
 | Reliability | 8/10 | leases, fencing, retries, explicit failure responses; no external monitoring |
-| Testing | 8/10 | 98 unit + 70 integration + 9 IPN checks, concurrency and idempotency covered; no browser E2E |
+| Testing | 8/10 | 107 unit + 70 integration + 18 IPN/admin checks, concurrency and idempotency covered; no browser E2E |
 | Maintainability | 7.5/10 | new logic is in small tested modules; `worker.js` remains ~8k lines |
 | Performance | 6.5/10 | no regression measured; the DO adds one round trip on locked writes and on sensitive rate buckets; no profiling done |
 | Accessibility | not re-measured | no frontend change in this audit; existing screenshots and axe-based tests were not re-run |

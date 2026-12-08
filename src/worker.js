@@ -50,6 +50,7 @@ import {
 import { readLimitedText, readLimitedJson, maxDepth, jsonBytes, BodyTooLargeError, BodyInvalidError } from "./http.js";
 import { NOWPAYMENTS_MAX_BODY, NOWPAYMENTS_SIGNATURE, nowPaymentsDecision, canonicalVariants } from "./payments.js";
 import { LockDO } from "./lockdo.js";
+import { IPN_HISTORY_KEY, IPN_HISTORY_MAX, storedIpnEntry, describeIpn, summariseIpn, describeLedger, ipnOutcome } from "./ipnlog.js";
 
 // ── settings ──
 var SOCIAL = SITE.social || {};
@@ -2340,9 +2341,12 @@ async function ledgerSum(env, days) {
   }
   return { s, n };
 }
-// Compares the legacy KV totals with the durable ledger. A mismatch means events
-// from before the migration were not seeded or a write failed; it is reported in
-// the admin diagnostics instead of being silently ignored.
+// Compares the legacy KV totals with the durable ledger. The legacy value is
+// frozen by design (the ledger never writes it again), so equality is the wrong
+// test: what matters is that the durable ledger still *covers* every day the old
+// record had. A durable day that is lower than the frozen one means pre-existing
+// money is missing — or that the owner deliberately removed an item — and is
+// reported for review instead of being silently ignored.
 async function ledgerConsistency(env) {
   const stub = lockStub(env);
   let kv = {};
@@ -2354,14 +2358,26 @@ async function ledgerConsistency(env) {
   if (!stub) return { ok: true, reason: "durable ledger not configured; KV only", kv, do: null };
   const r = await lockCall(stub, "/ledger/all", {});
   const durable = (r && r.days) || {};
-  const dates = new Set(Object.keys(kv).concat(Object.keys(durable)));
+  const legacy = kv && typeof kv === "object" ? kv : {};
+  const dates = new Set(Object.keys(legacy).concat(Object.keys(durable)));
   const diffs = [];
+  let grown = 0;
   for (const d of [...dates].sort()) {
-    const a = kv[d] ? Number(kv[d].s) || 0 : 0;
+    const a = legacy[d] ? Number(legacy[d].s) || 0 : 0;
     const b = durable[d] ? Number(durable[d].s) || 0 : 0;
-    if (a !== b) diffs.push({ day: d, kv: a, durable: b });
+    if (b < a) diffs.push({ day: d, kv: a, durable: b });
+    else if (b > a) grown++;
   }
-  return { ok: diffs.length === 0, reason: diffs.length ? "totals differ" : "consistent", diffs, kv, do: durable };
+  return {
+    ok: diffs.length === 0,
+    reason: diffs.length ? "the durable ledger is lower than the frozen legacy copy" : "the durable ledger covers every legacy day",
+    diffs,
+    grown,
+    legacyDays: Object.keys(legacy).filter(isDay).length,
+    durableDays: Object.keys(durable).length,
+    kv,
+    do: durable
+  };
 }
 // ---------- channel announcements ----------
 function annFill(tpl, v) {
@@ -2719,11 +2735,13 @@ async function removeItem(env, st, id) {
   return it;
 }
 async function viewIpnLog(env) {
-  const list = await env.STATS_KV.get("crypto:ipnlog", "json").catch(() => null) || [];
-  const lbl = { counted: "✅ ثبت شد", ignored: "⏳ نادیده (وضعیت)", bad_sig: "⛔ امضای نامعتبر", no_usd: "⚠️ بدون مبلغ دلاری" };
+  const list = await env.STATS_KV.get(IPN_HISTORY_KEY, "json").catch(() => null) || [];
   let t = "⚡ <b>لاگ NOWPayments</b>\n";
   if (!list.length) t += "\nهنوز هیچ پیامی از NOWPayments نرسیده. یعنی آدرس IPN توی داشبورد NOWPayments تنظیم نشده یا هنوز پرداختی نبوده.\n\nآدرس: <code>https://YOUR-DOMAIN/api/nowpayments-ipn</code>";
-  for (const e of list.slice(0, 12)) t += "\n" + e.t.slice(5, 16).replace("T", " ") + " · " + (lbl[e.r] || e.r) + (e.st ? " · " + tgEscape(e.st) : "") + (e.toman ? " · " + tgN(e.toman) : "");
+  for (const e of list.slice(0, 12)) {
+    const row = describeIpn(e);
+    t += "\n" + row.at.slice(5, 16).replace("T", " ") + " · " + tgEscape(ipnOutcome(row.code).fa) + (row.id ? " · <code>" + tgEscape(row.id) + "</code>" : "") + (row.currency ? " · " + tgEscape(row.currency) : "") + (row.reason ? " · " + tgEscape(row.reason) : "") + (row.toman ? " · " + tgN(row.toman) : "");
+  }
   return { text: t, kb: { inline_keyboard: [[tgBtn("🔄 بروزرسانی", "a:ipn")], tgBack("a:don")] } };
 }
 async function viewOverlays(env) {
@@ -3431,13 +3449,27 @@ async function hmacSha512Hex(secret, msg) {
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(msg));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+// One bounded record per inbound IPN, written under the durable lock so two
+// simultaneous notifications cannot drop each other's row. This is the history
+// the admin panel and the bot read; a failed write is logged but never changes
+// the answer the provider receives.
 async function ipnLog(env, entry) {
   try {
-    const k = "crypto:ipnlog";
-    const list = await env.STATS_KV.get(k, "json").catch(() => null) || [];
-    list.unshift(Object.assign({ t: new Date().toISOString() }, entry));
-    await env.STATS_KV.put(k, JSON.stringify(list.slice(0, 30)));
+    const record = storedIpnEntry(entry);
+    await withKvLock(env, "ipnlog", async (lock) => {
+      let list = [];
+      try {
+        list = (await env.STATS_KV.get(IPN_HISTORY_KEY, "json")) || [];
+      } catch (e) {
+        list = [];
+      }
+      const arr = Array.isArray(list) ? list : [];
+      arr.unshift(record);
+      await lock.assert();
+      await env.STATS_KV.put(IPN_HISTORY_KEY, JSON.stringify(arr.slice(0, IPN_HISTORY_MAX)));
+    });
   } catch (e) {
+    console.error(JSON.stringify({ event: "ipn.log_failed", message: String((e && e.message) || e).slice(0, 160) }));
   }
 }
 // Rebuilds the public crypto summary from an already-durable credit. It is
@@ -3492,6 +3524,8 @@ async function handleNowPaymentsIpn(request, env, ctx) {
     await ipnLog(env, { r: "too_deep" });
     return new Response("bad json", { status: 400 });
   }
+  // Recorded on every row so the panel shows which currency an event carried.
+  const cur = String((body && body.price_currency) || "").trim().toUpperCase().slice(0, 8);
   const given = (request.headers.get("x-nowpayments-sig") || "").trim().toLowerCase();
   const variants = canonicalVariants(JSON.stringify(sortKeysDeep(body)));
   let sigOk = false;
@@ -3503,7 +3537,7 @@ async function handleNowPaymentsIpn(request, env, ctx) {
   const looksReal = !!(body && body.payment_id);
   if (!sigOk) {
     if (looksReal) {
-      await ipnLog(env, { r: "bad_sig", id: String(body.payment_id), st: String(body.payment_status || ""), hasSig: !!given });
+      await ipnLog(env, { r: "bad_sig", id: String(body.payment_id), st: String(body.payment_status || ""), hasSig: !!given, cur, why: given ? "signature mismatch" : "missing signature" });
       notifyTelegram(env, ctx, "⚠️ <b>NOWPayments IPN rejected: bad signature</b>\nCheck that NOWPAYMENTS_IPN_SECRET matches the IPN secret in the NOWPayments dashboard.\nPayment: " + tgEscape(String(body.payment_id)));
     }
     return new Response("bad signature", { status: 401 });
@@ -3512,13 +3546,13 @@ async function handleNowPaymentsIpn(request, env, ctx) {
   // src/payments.js: payment id shape, status, USD price currency, amount range.
   const decision = nowPaymentsDecision(body);
   if (decision.action === "ignore") {
-    await ipnLog(env, { r: "ignored", id: decision.id, st: decision.status });
+    await ipnLog(env, { r: "ignored", id: decision.id, st: decision.status, cur });
     return json({ ok: true, ignored: decision.status }, "no-store");
   }
   if (decision.action === "reject") {
     // A signed payload that cannot be credited is a real problem: record it and
     // tell the owner, but answer 200 so a broken payload is not retried forever.
-    await ipnLog(env, { r: "rejected", id: decision.id || "", st: String(body.payment_status || ""), why: decision.reason });
+    await ipnLog(env, { r: "rejected", id: decision.id || "", st: String(body.payment_status || ""), cur, why: decision.reason });
     notifyTelegram(
       env,
       ctx,
@@ -3535,7 +3569,7 @@ async function handleNowPaymentsIpn(request, env, ctx) {
       ctx,
       "⚠️ <b>Crypto payment received but NOT added to the bar</b>\nUSD_TO_TOMAN is not set.\nPayment: " + tgEscape(id)
     );
-    await ipnLog(env, { r: "no_rate", id, st: "finished" });
+    await ipnLog(env, { r: "no_rate", id, st: "finished", cur, why: "USD_TO_TOMAN is not set" });
     return json({ ok: true, counted: false }, "no-store");
   }
   const toman = Math.round(usd * rate);
@@ -3547,7 +3581,7 @@ async function handleNowPaymentsIpn(request, env, ctx) {
   try {
     credit = await ledgerAdd(env, toman, null, "np:" + id);
   } catch (e) {
-    await ipnLog(env, { r: "ledger_failed", id, st: "finished", usd, toman, why: String(e && e.message || e).slice(0, 120) });
+    await ipnLog(env, { r: "ledger_failed", id, st: "finished", cur, usd, toman, why: String(e && e.message || e).slice(0, 120) });
     notifyTelegram(env, ctx, "⚠️ <b>Crypto payment could not be recorded</b>\nThe ledger write failed and the provider will retry.\nPayment: " + tgEscape(id));
     return new Response("retry", { status: 500, headers: { "cache-control": "no-store" } });
   }
@@ -3556,18 +3590,18 @@ async function handleNowPaymentsIpn(request, env, ctx) {
   } catch (e) {
     // The money is already durable; the bar is only a view of it. Ask for a
     // retry so the view is repaired, without crediting again.
-    await ipnLog(env, { r: "view_failed", id, usd, toman });
+    await ipnLog(env, { r: "view_failed", id, st: "finished", cur, usd, toman, why: "provider will retry the summary update" });
     console.error(JSON.stringify({ event: "ipn.view_failed", message: String(e && e.message || e).slice(0, 200) }));
     return new Response("retry", { status: 500, headers: { "cache-control": "no-store" } });
   }
   donateMem = null;
   if (credit && credit.duplicate) {
-    await ipnLog(env, { r: "duplicate", id, st: "finished" });
+    await ipnLog(env, { r: "duplicate", id, st: "finished", cur, toman, why: "already credited" });
     return json({ ok: true, duplicate: true }, "no-store");
   }
   ctx.waitUntil(announceDonation(env, ctx, { name, amount: toman, crypto: true }).catch(() => {
   }));
-  await ipnLog(env, { r: "counted", id, st: "finished", usd, toman });
+  await ipnLog(env, { r: "counted", id, st: "finished", cur, usd, toman });
   donateMem = null;
   const fmtN = (n) => Number(n || 0).toLocaleString("en-US");
   notifyTelegram(
@@ -6179,6 +6213,71 @@ function adminProductForm(p, lang, isNew) {
     shopFieldsEditor(p ? p.fields : [], lang) + "</fieldset>" +
     '<p class="mt-8"><button type="submit">' + escHtml(isNew ? L("ساخت محصول", "Create product") : L("ذخیرهٔ تغییرات", "Save changes")) + "</button></p></form>";
 }
+var IPN_TONE_CLASS = { ok: "live", warn: "pending", bad: "failed", muted: "review" };
+// The two diagnostics the owner needs without opening Cloudflare logs: what
+// NOWPayments sent (accepted, rejected, duplicate) and whether the durable
+// donation ledger still agrees with the legacy KV totals.
+async function ipnAdminBoxes(env, lang, L) {
+  let raw = [];
+  try {
+    raw = (await env.STATS_KV.get(IPN_HISTORY_KEY, "json")) || [];
+  } catch (e) {
+    raw = [];
+  }
+  const report = summariseIpn(raw, 15);
+  const c = report.counts;
+  const chips = '<p class="adm-note">' +
+    escHtml(L("پذیرفته‌شده: ", "accepted: ")) + c.accepted +
+    " · " + escHtml(L("ردشده یا خطا: ", "rejected or failed: ")) + c.rejected +
+    " · " + escHtml(L("تکراری: ", "duplicate: ")) + c.duplicate +
+    " · " + escHtml(L("نادیده: ", "ignored: ")) + c.ignored +
+    " · " + escHtml(L("کل موارد نگه‌داشته‌شده: ", "records kept: ")) + report.total +
+    "</p>";
+  const rows = report.events.map(function (row) {
+    return '<li class="adm-item"><div class="grow"><b dir="ltr">' +
+      escHtml(row.id || "—") + " · " + escHtml(row.currency || "—") +
+      '</b><span class="sub">' + escHtml(row.at.slice(0, 16).replace("T", " ") + " UTC") +
+      (row.reason ? " · " + escHtml(row.reason) : "") +
+      (row.toman ? " · " + escHtml(shopPriceLabel(row.toman)) + " " + escHtml(L("تومان", "Toman")) : "") +
+      '</span></div><span class="adm-badge ' + (IPN_TONE_CLASS[row.tone] || "review") + '">' + escHtml(admT(lang, row.label.fa, row.label.en)) + "</span></li>";
+  }).join("");
+  const ipnBox = '<div class="adm-box"><h2>' + escHtml(L("آخرین ورودی‌های NOWPayments", "Recent NOWPayments IPN events")) + "</h2>" +
+    '<p class="hint">' + escHtml(L("هر پیام ورودی، حتی ردشده، همین‌جا ثبت می‌شود تا بدون سرزدن به لاگ Cloudflare دیده شود. زمان‌ها UTC و فقط ۵۰ مورد آخر نگه داشته می‌شود.", "Every inbound event, including a rejected one, is recorded here so it is visible without the Cloudflare logs. Times are UTC and only the last 50 are kept.")) + "</p>" +
+    '<p class="adm-note">' + escHtml(L("آدرس IPN: ", "IPN URL: ")) + '<code dir="ltr">' + escHtml((SEO_SITE || "https://arshia.rrast.ir") + "/api/nowpayments-ipn") + "</code></p>" +
+    chips +
+    (rows
+      ? '<ul class="adm-list">' + rows + "</ul>"
+      : '<p class="adm-note">' + escHtml(L("هنوز هیچ ورودی‌ای ثبت نشده است؛ یعنی آدرس IPN در داشبورد NOWPayments تنظیم نشده یا هنوز پرداختی نبوده.", "No event yet: either the IPN URL is not set in the NOWPayments dashboard or no payment has arrived.")) + "</p>") +
+    "</div>";
+  let consistency = null;
+  let failure = "";
+  try {
+    consistency = await ledgerConsistency(env);
+  } catch (e) {
+    failure = String((e && e.message) || e);
+  }
+  const led = describeLedger(consistency);
+  if (failure) {
+    led.ok = false;
+    led.status = "error";
+    led.reason = failure.slice(0, 160);
+  }
+  let ledgerBody;
+  if (led.status === "legacy") {
+    ledgerBody = '<p class="adm-note">' + escHtml(L("دفتر پایدار فعال نیست (LOCK_DO وصل نیست)؛ اعداد فقط از KV خوانده می‌شوند.", "The durable ledger is not active (LOCK_DO is not bound); totals are read from KV only.")) + "</p>";
+  } else if (led.status === "consistent") {
+    ledgerBody = '<p class="adm-note">✓ ' + escHtml(L("دفتر پایدار همهٔ روزهای نسخهٔ قدیمی KV را پوشش می‌دهد. نسخهٔ KV ثابت و فقط‌خواندنی است و روزهای تازه فقط در دفتر ثبت می‌شوند.", "The durable ledger covers every day the legacy KV copy had. The KV copy is frozen and read-only; new days are recorded only in the ledger.")) + " · " + escHtml(L("روزهای پوشش‌داده‌شده: ", "days covered: ")) + led.days + "</p>";
+  } else if (led.status === "review") {
+    ledgerBody = '<div class="adm-banner warn">' + escHtml(L("دفتر پایدار برای برخی روزها کمتر از نسخهٔ ثابت KV است. اگر به‌تازگی حمایتی را دستی حذف نکرده‌اید، بررسی کنید.", "For some days the durable ledger is lower than the frozen KV copy. If you have not deliberately removed a donation, check it.")) + "</div>" +
+      '<ul class="adm-list">' + led.diffs.map((d) => '<li class="adm-item"><div class="grow"><b dir="ltr">' + escHtml(d.day) + '</b><span class="sub">KV: ' + escHtml(String(d.legacy)) + " → DO: " + escHtml(String(d.durable)) + "</span></div></li>").join("") + "</ul>";
+  } else {
+    ledgerBody = '<p class="adm-note c-warn">⚠ ' + escHtml(L("وضعیت دفتر خوانده نشد: ", "The ledger check could not run: ") + led.reason) + "</p>";
+  }
+  const ledgerBox = '<div class="adm-box"><h2>' + escHtml(L("تطابق دفتر مالی", "Ledger consistency")) + "</h2>" +
+    '<p class="hint">' + escHtml(L("دفتر پایدار (Durable Object) مرجع مبلغ حمایت‌هاست؛ نسخهٔ قدیمی KV فقط برای مهاجرت خوانده می‌شود و تغییر نمی‌کند.", "The durable ledger (Durable Object) is the record of support money; the legacy KV value is read only for the migration and is never modified.")) + "</p>" +
+    ledgerBody + "</div>";
+  return ipnBox + ledgerBox;
+}
 async function handleAdminContent(request, env) {
   if (!getEnv(env, "STATS_PASSWORD")) {
     return new Response("Add a STATS_PASSWORD secret (10 characters or more) first.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -6346,6 +6445,7 @@ async function handleAdminContent(request, env) {
       '<p class="adm-note">' + escHtml(L("آدرس وب‌هوک:", "Webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || "https://" + "arshia.rrast.ir") + "/noapay/webhook") + "</code></p>" +
       '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ تنظیمات پرداخت", "Save payment settings")) + "</button></p></form></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("سفارش‌ها", "Orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.map((o) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(o.product_name || o.desc || o.key) + '</b><span class="sub">' + escHtml(o.kind === "shop" ? L("فروشگاه", "shop") : L("پرداخت دلخواه", "custom")) + " · " + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops">' + admStatusBadge(o.status, lang) + (o.invoice_token ? ' <a class="adm-btn ghost" href="https://noapay.org/invoice/' + escHtml(o.invoice_token) + '" target="_blank" rel="noopener">' + escHtml(L("فاکتور", "Invoice")) + "</a>" : "") + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
+    panel += await ipnAdminBoxes(env, lang, L);
   } else if (tab === "guestbook") {
     panel += '<div class="adm-box"><h2>' + escHtml(L("یادگاری‌ها", "Guestbook")) + "</h2>" + (gb.length         ? '<div class="adm-list">' + gb.map((m) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(m.name || L("ناشناس", "Anonymous")) + '</b><span class="sub ws-pre" dir="auto">' + escHtml(m.text || "") + " · " + escHtml(String(m.date || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops"><form method="post" action="/api/content" data-confirm="' + escHtml(L("این پیام حذف شود؟", "Delete this message?")) + '"><input type="hidden" name="action" value="guestbook.del"><input type="hidden" name="id" value="' + escHtml(m.id) + '"><input type="hidden" name="tab" value="guestbook"><input type="hidden" name="lang" value="' + escHtml(lang) + '"><button type="submit" class="adm-del">' + escHtml(L("حذف", "Delete")) + "</button></form></div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز پیامی ثبت نشده است.", "No message yet.")) + "</p>") + "</div>";
   } else if (tab === "backup") {

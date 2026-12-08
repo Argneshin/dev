@@ -5,6 +5,8 @@ import { createHmac } from "node:crypto";
 
 const BASE = process.env.BASE || "http://127.0.0.1:3001";
 const SECRET = process.env.IPN_SECRET || "test-ipn-secret";
+const PASS = process.env.PASS || "local-test-password-123";
+const AUTH = "Basic " + Buffer.from("admin:" + PASS).toString("base64");
 
 const results = [];
 function check(name, ok, detail) {
@@ -72,6 +74,24 @@ check("a signed finished USD payment is counted", first.status === 200 && first.
 
 const replay = await post({ ...base, payment_id: 444 });
 check("a replayed payment is not counted twice", replay.status === 200 && replay.json && replay.json.duplicate === true, JSON.stringify(replay.json));
+
+// The owner must be able to notice a rejected real payment in the panel, not
+// only in Cloudflare logs, and see whether the durable ledger still agrees with
+// the legacy totals.
+const admin = await fetch(BASE + "/admin?tab=payments&lang=en", { headers: { authorization: AUTH } });
+const panel = await admin.text();
+check("the admin payments tab renders for an authenticated owner", admin.status === 200, String(admin.status));
+check("the panel lists the accepted payment id and currency", panel.includes("444 · USD"), "444 · USD");
+check("the panel lists the rejected EUR payment with its reason", panel.includes("111 · EUR") && panel.includes("price currency EUR is not USD"), "EUR reason");
+check("the panel lists the malformed payment id as rejected", panel.includes("malformed payment id"), "malformed reason");
+check("the panel marks the replay as a duplicate", panel.includes("duplicate, not credited"), "duplicate badge");
+check("the panel shows the ledger consistency section", panel.includes("Ledger consistency"), "ledger box");
+// The local Worker always has the LOCK_DO binding, so the positive verdict is
+// the only acceptable one here: any other string means the check fell into a
+// "not active" / "could not run" branch with the durable ledger present.
+check("the ledger check reports the durable ledger as covering the legacy days", panel.includes("covers every day the legacy KV copy had"), "verdict");
+check("the ledger check does not claim the durable ledger is missing", !panel.includes("The durable ledger is not active"), "not active");
+check("the panel does not leak the IPN secret", !panel.includes(SECRET), "secret absent");
 
 const failed = results.filter((r) => !r.ok);
 console.log("\n" + (results.length - failed.length) + "/" + results.length + " checks passed");

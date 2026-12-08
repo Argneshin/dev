@@ -125,6 +125,29 @@ sink.
 - **Fix:** `.github/workflows/ci.yml` — four jobs (unit/check, bundle + secret
   scan, integration + IPN, dependency audit), pinned actions, `npm ci`.
 
+### F1 — A rejected payment was only visible in Cloudflare logs (Follow-up, High)
+
+- **Files:** `src/worker.js` (`ipnLog`, payments tab), new `src/ipnlog.js`.
+- **Root cause:** every IPN wrote a 30-row KV log, but the panel never showed it,
+  it did not record the price currency, it lost rows under concurrency (plain
+  KV read-modify-write) and `bad_sig` rows were only counted.
+- **Impact:** an owner whose real NOWPayments payment was refused would not
+  notice unless they opened Cloudflare logs or the Telegram `a:ipn` view.
+- **Fix:** history is written under the durable `ipnlog` lock, keeps 50 bounded
+  records with payment id, price currency, reason and UTC time, and is rendered
+  in `/admin?tab=payments` with per-outcome counts. The same tab now shows the
+  `ledgerConsistency()` verdict (covered / days lower than the frozen copy /
+  not active / unreadable). Because the legacy KV value is frozen after the
+  migration, the check measures coverage rather than equality — a strict
+  equality check would have flagged every new donation as a mismatch. Both boxes
+  are admin-only and escaped.
+- **Proof:** `tests/ipnlog.test.mjs` (9 cases) and 9 new checks in
+  `tests/ipn.local.mjs`: the panel renders, lists the accepted `444 · USD`, the
+  rejected `111 · EUR` with `price currency EUR is not USD`, the malformed id,
+  the duplicate badge, the ledger box and a verdict, and contains no IPN secret.
+- **Limits:** diagnostics only, not a financial record; a body that cannot be
+  parsed has no id/currency to show.
+
 ## C. Changes
 
 | File | Change |
@@ -133,11 +156,13 @@ sink.
 | `src/lockdo.js` | new — durable `LockDO`: locks, ledger, rate counters |
 | `src/http.js` | new — bounded body readers, depth/size guards |
 | `src/payments.js` | new — pure NOWPayments IPN validator |
+| `src/ipnlog.js` | new — bounded IPN history records, outcome labels, ledger summary |
 | `src/worker.js` | `withKvLock` rewritten; ledger rewritten; IPN hardened; MCP/guestbook/snake/NoaPay limits; shared rate limiter; `LockDO` re-exported |
 | `tests/lock.test.mjs` | new — concurrency, leases, fencing, ledger idempotency, rate counters |
 | `tests/payments.test.mjs` | new — IPN decision matrix |
 | `tests/http.test.mjs` | new — body limits and depth |
-| `tests/ipn.local.mjs` | new — IPN endpoint checks against a local Worker |
+| `tests/ipn.local.mjs` | new — IPN endpoint **and admin-panel** checks against a local Worker |
+| `tests/ipnlog.test.mjs` | new — history normalisation, outcome counts, ledger verdicts |
 | `.github/workflows/ci.yml` | new — CI |
 | `docs/audit-remediation-baseline.md` | new |
 | `docs/concurrency-and-locking.md` | new |
@@ -146,6 +171,7 @@ sink.
 | `docs/security-hardening.md` | new |
 | `docs/production-readiness.md` | new |
 | `docs/remediation-report.md` | new (this file) |
+| `docs/payment-integrity.md` | added the “Where the outcome is visible” section |
 | `package.json` | added the `test:ipn` script |
 | `AGENTS.md` | updated the test count and the new modules |
 
