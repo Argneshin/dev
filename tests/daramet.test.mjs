@@ -21,9 +21,9 @@ test("a successful response reads the total, count, goal and title", async () =>
     ),
     OPTS
   );
-  assert.equal(dm.total, 1250000);
+  assert.equal(dm.total, 125000);
   assert.equal(dm.count, 42);
-  assert.equal(dm.goal, 2000000);
+  assert.equal(dm.goal, 200000);
   assert.equal(dm.title, "DevParsi");
   assert.equal(dm.username, "arshia", "the configured account is the public identity");
 });
@@ -34,7 +34,7 @@ test("zero donations stay zero and never become a completed campaign", async () 
   assert.equal(data.current, 0);
   assert.equal(data.count, 0);
   assert.equal(data.percent, 0);
-  assert.equal(data.goal, 500000);
+  assert.equal(data.goal, 50000);
 });
 
 test("missing fields are read as zero instead of inventing numbers", async () => {
@@ -92,9 +92,9 @@ test("Daramet's goal wins over the configured and cached goals", async () => {
   const dm = await readDaramet(mock({ totalAmountCount: "250000", totalDonateCount: "3" }, { campaign: [{ campaign_goal: "500000", title: "new goal" }] }), OPTS);
   const prev = { total: 100000, goal: 1000000, count: 1, saved: "2026-01-01T00:00:00.000Z" };
   const data = mergeDaramet(dm, prev, { fallbackGoal: 900000, fallbackTitle: "x", link: "" });
-  assert.equal(data.goal, 500000);
-  assert.equal(data.current, 250000);
-  assert.equal(data.percent, Math.round(250000 / 500000 * 1000) / 10);
+  assert.equal(data.goal, 50000);
+  assert.equal(data.current, 25000);
+  assert.equal(data.percent, Math.round(25000 / 50000 * 1000) / 10);
   assert.equal(data.stale, false);
 });
 
@@ -112,7 +112,7 @@ test("an incorrect profile response keeps the embed totals and uses no goal", ()
 
 test("a failing profile endpoint still returns the embed total", async () => {
   const dm = await readDaramet(mock({ totalAmountCount: "70000", totalDonateCount: "5" }, () => res({}, false)), OPTS);
-  assert.equal(dm.total, 70000);
+  assert.equal(dm.total, 7000);
   assert.equal(dm.count, 5);
   assert.equal(dm.goal, 0);
 });

@@ -5050,14 +5050,21 @@ async function startInvoiceOrder(env, request, draft, lang) {
     });
     const data = await res.json().catch(() => null);
     if (data && data.success && data.data && data.data.payment_url && data.data.invoice_token) d = data.data;
+    if (!d) {
+      // Keep the gateway's own error so the owner can see why it failed in the
+      // admin payments tab instead of a generic "could not be created".
+      const gwErr = data && (data.error_code || data.error) ? String(data.error_code || data.error) : ("HTTP " + res.status);
+      await noapayAudit(env, { ref, kind: "order", event: "invoice.create.failed", reason: gwErr }).catch(() => null);
+      await noapayTransition(env, ref, "verification_required", { event: "invoice.create.failed", note: gwErr }).catch(() => null);
+    }
   } catch (e) {
     d = null;
+    await noapayAudit(env, { ref, kind: "order", event: "invoice.create.failed", reason: String((e && e.message) || e) }).catch(() => null);
+    await noapayTransition(env, ref, "verification_required", { event: "invoice.create.failed", note: String((e && e.message) || e) }).catch(() => null);
   }
   if (!d) {
     // A timeout can still mean the gateway made the invoice, so the order is
     // parked for a manual check instead of being deleted or marked paid.
-    await noapayTransition(env, ref, "verification_required", { event: "invoice.create.failed", note: "invoice creation failed or timed out" }).catch(() => null);
-    await noapayAudit(env, { ref, kind: "order", event: "invoice.create.failed" });
     return shopRedirect(request, "api", lang);
   }
   const patch = {
@@ -6448,7 +6455,7 @@ async function handleAdminContent(request, env) {
       admInput("npWebhookSecret", L("کلید امضای وب‌هوک", "Webhook signing secret"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.webhookSecret ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
       '<p class="adm-note">' + escHtml(L("آدرس وب‌هوک:", "Webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></p>" +
       '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ تنظیمات پرداخت", "Save payment settings")) + "</button></p></form></div>";
-    panel += '<div class="adm-box"><h2>' + escHtml(L("سفارش‌ها", "Orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.map((o) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(o.product_name || o.desc || o.key) + '</b><span class="sub">' + escHtml(o.kind === "shop" ? L("فروشگاه", "shop") : L("پرداخت دلخواه", "custom")) + " · " + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops">' + admStatusBadge(o.status, lang) + (o.invoice_token ? ' <a class="adm-btn ghost" href="https://noapay.org/invoice/' + escHtml(o.invoice_token) + '" target="_blank" rel="noopener">' + escHtml(L("فاکتور", "Invoice")) + "</a>" : "") + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
+    panel += '<div class="adm-box"><h2>' + escHtml(L("سفارش‌ها", "Orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.map((o) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(o.product_name || o.desc || o.key) + '</b><span class="sub">' + escHtml(o.kind === "shop" ? L("فروشگاه", "shop") : L("پرداخت دلخواه", "custom")) + " · " + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || "").slice(0, 16).replace("T", " ")) + '</span>' + (o.note ? '<span class="sub" style="color:var(--danger,#c0392b)">' + escHtml(String(o.note).slice(0, 120)) + '</span>' : '') + '</div><div class="ops">' + admStatusBadge(o.status, lang) + (o.invoice_token ? ' <a class="adm-btn ghost" href="https://noapay.org/invoice/' + escHtml(o.invoice_token) + '" target="_blank" rel="noopener">' + escHtml(L("فاکتور", "Invoice")) + "</a>" : "") + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
     panel += await ipnAdminBoxes(env, lang, L);
   } else if (tab === "guestbook") {
     panel += '<div class="adm-box"><h2>' + escHtml(L("یادگاری‌ها", "Guestbook")) + "</h2>" + (gb.length         ? '<div class="adm-list">' + gb.map((m) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(m.name || L("ناشناس", "Anonymous")) + '</b><span class="sub ws-pre" dir="auto">' + escHtml(m.text || "") + " · " + escHtml(String(m.date || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops"><form method="post" action="/api/content" data-confirm="' + escHtml(L("این پیام حذف شود؟", "Delete this message?")) + '"><input type="hidden" name="action" value="guestbook.del"><input type="hidden" name="id" value="' + escHtml(m.id) + '"><input type="hidden" name="tab" value="guestbook"><input type="hidden" name="lang" value="' + escHtml(lang) + '"><button type="submit" class="adm-del">' + escHtml(L("حذف", "Delete")) + "</button></form></div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز پیامی ثبت نشده است.", "No message yet.")) + "</p>") + "</div>";

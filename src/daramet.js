@@ -11,8 +11,10 @@ export function dmNum(v) {
 
 export function parseDarametEmbed(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  // Daramet's API reports amounts in Rials; the site displays Tomans
+  // (1 Toman = 10 Rials), so divide by 10 to match Daramet's own page.
   return {
-    total: dmNum(d.totalAmountCount),
+    total: Math.round(dmNum(d.totalAmountCount) / 10),
     count: dmNum(d.totalDonateCount),
     avatar: /^https:\/\//.test(String(d.avatar || "")) ? String(d.avatar) : "",
     username: String(d.username || ""),
@@ -23,10 +25,12 @@ export function parseDarametEmbed(d) {
 export function parseDarametProfile(pd) {
   const camp = pd && !Array.isArray(pd) && Array.isArray(pd.campaign) ? pd.campaign[0] : null;
   if (!camp || typeof camp !== "object") return { goal: 0, title: "", earn: 0 };
+  // Daramet's API reports amounts in Rials; the site displays Tomans
+  // (1 Toman = 10 Rials), so divide by 10 to match Daramet's own page.
   return {
-    goal: dmNum(camp.campaign_goal),
+    goal: Math.round(dmNum(camp.campaign_goal) / 10),
     title: String(camp.title || "").trim(),
-    earn: dmNum(camp.campaign_earn)
+    earn: Math.round(dmNum(camp.campaign_earn) / 10)
   };
 }
 
