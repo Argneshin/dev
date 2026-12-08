@@ -14,7 +14,8 @@
     "test:seed": "node tests/seed.local.mjs",
     "test:integration": "node tests/integration.local.mjs",
     "test:ipn": "node tests/ipn.local.mjs",
-    "test:a11y": "node tests/a11y.local.mjs"
+    "test:a11y": "node tests/a11y.local.mjs",
+    "backup:kv": "node scripts/kv-backup.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.14.1",

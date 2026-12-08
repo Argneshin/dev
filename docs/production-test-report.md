@@ -62,7 +62,7 @@ host is deliberately trusted for local development:
 
 | Item | Status | Reason |
 |---|---|---|
-| Real NoaPay invoice + real payment | BLOCKED | Needs the owner's NoaPay key and a real transaction. The state machine and webhook are tested against the documented payload shape. |
+| Real NoaPay invoice + real payment | BLOCKED / EXCLUDED from v1.0.0 | Needs the owner's NoaPay key and a real transaction. The state machine and webhook are tested against the documented payload shape. NoaPay is not part of the v1.0.0 supported feature set and stays disabled by default. |
 | Production deploy | BLOCKED | `wrangler whoami` → not authenticated; no `CLOUDFLARE_API_TOKEN` in this environment. |
 | Production panel login | BLOCKED | The production `STATS_PASSWORD` is not available here; only the 401 path was confirmed earlier. |
 | Search Console / Bing / Yandex indexing | BLOCKED | Account login required. IndexNow receipts are not indexing evidence. |

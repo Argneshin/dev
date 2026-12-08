@@ -40,11 +40,13 @@ One Worker serves the site: `dev`, and it owns **both** custom domains —
 ## 2. Pre-deploy checklist
 
 1. `npm run check` prints `OK`.
-2. `npm test` is fully green (63 tests).
+2. `npm test` is fully green.
 3. `npm run test:seed`, then start a local Worker and
-   `BASE=http://127.0.0.1:3002 node tests/integration.local.mjs` (70 checks).
-4. `npx wrangler deploy --dry-run` succeeds.
-5. Confirm `.dev.vars` is not staged (`git status`).
+   `BASE=http://127.0.0.1:3002 node tests/integration.local.mjs` (integration checks).
+4. `npm run backup:kv` — raw KV snapshot to `backups/` (gitignored). Record the file
+   name; this is the rollback source for data. See [kv-backup-restore.md](kv-backup-restore.md).
+5. `npx wrangler deploy --dry-run` succeeds.
+6. Confirm `.dev.vars` is not staged (`git status`).
 
 ## 3. Deploy
 
@@ -82,13 +84,17 @@ After deploy, verify on the primary host: `dev` is the Worker behind
 - Pre-restore snapshot kept for 30 days.
 - Restore validates checksum and denies the secret deny-list; failed key writes
   are reported before content is rewritten.
+- Raw KV disaster-recovery dump: `npm run backup:kv` (see
+  [kv-backup-restore.md](kv-backup-restore.md)). `backups/` is gitignored; dumps
+  may contain secrets.
 - Never rename `BACKUP_APP` or the `:aslicode-webhook` salt.
 
 ## 6. Rollback
 
 - Code: redeploy the previous Worker version (Cloudflare keeps prior deployments).
-- Data: restore from the pre-restore snapshot key (30-day window) or the latest
-  backup file. Verify checksum before applying.
+- Data: restore from the pre-restore snapshot key (30-day window), the latest app
+  backup file, or the raw KV dump from `npm run backup:kv` (see
+  [kv-backup-restore.md](kv-backup-restore.md)). Verify checksum before applying.
 - If a bad deploy changed only assets, redeploying the previous version is
   enough; KV is untouched by deploys.
 

@@ -5498,6 +5498,8 @@ function shopRedirect(request, code, lang, product) {
 
 // NoaPay config lives in KV under noapay:v1; orders have one key each
 // (noapay:order:<ref>) plus a token index (noapay:invoice:<token>).
+// NoaPay is excluded from the v1.0.0 supported feature set and stays
+// disabled by default (no credentials configured => isNoaPayConfigured false).
 async function noapayConfig(env) {
   if (!env || !env.STATS_KV) return {};
   try { return (await env.STATS_KV.get("noapay:v1", "json")) || {}; } catch (e) { return {}; }
@@ -6450,7 +6452,7 @@ async function handleAdminContent(request, env) {
         '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیره", "Save")) + "</button></p></form></details>").join("");
     }
   } else if (tab === "payments") {
-    panel += '<div class="adm-box"><h2>' + escHtml(L("درگاه پرداخت NoaPay", "NoaPay payment gateway")) + '</h2><p class="hint">' + escHtml(L("کلید فقط سمت سرور نگه داشته می‌شود و هیچ‌وقت در صفحه چاپ نمی‌شود. خالی گذاشتن کادر یعنی مقدار قبلی حفظ شود.", "The key stays server-side and is never printed in the page. Leave a box empty to keep the saved value.")) + "</p>" +
+    panel += '<div class="adm-box"><h2>' + escHtml(L("درگاه پرداخت NoaPay", "NoaPay payment gateway")) + '</h2><p class="adm-note" style="color:var(--danger,#c0392b)"><b>' + escHtml(L("خارج از مجموعهٔ پشتیبانی‌شدهٔ نسخهٔ ۱.۰.۰", "Excluded from the v1.0.0 supported feature set")) + ':</b> ' + escHtml(L("پرداخت NoaPay در نسخهٔ ۱.۰.۰ تأیید نشده است و به‌صورت پیش‌فرض غیرفعال می‌ماند. هیچ تراکنش واقعی تأیید نشده است.", "NoaPay payments are unverified in v1.0.0 and stay disabled by default. No real transaction has been verified.")) + '</p><p class="hint">' + escHtml(L("کلید فقط سمت سرور نگه داشته می‌شود و هیچ‌وقت در صفحه چاپ نمی‌شود. خالی گذاشتن کادر یعنی مقدار قبلی حفظ شود.", "The key stays server-side and is never printed in the page. Leave a box empty to keep the saved value.")) + "</p>" +
       '<form method="post" action="/api/content" class="adm-form"><input type="hidden" name="action" value="noapay.save"><input type="hidden" name="tab" value="payments"><input type="hidden" name="lang" value="' + escHtml(lang) + '">' +
       admInput("npApiKey", L("کلید API", "API key"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.apiKey ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
       admInput("npWebhookSecret", L("کلید امضای وب‌هوک", "Webhook signing secret"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.webhookSecret ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
@@ -6493,7 +6495,7 @@ async function handleAdminContent(request, env) {
       "<li>" + escHtml(L("پرداخت دلخواه: دکمهٔ گوشهٔ صفحهٔ فروشگاه فقط وقتی فعال باشد نمایش داده می‌شود و با کلیک باز می‌شود.", "Custom payment: the corner button on /shop appears only when enabled and opens on click.")) + "</li>" +
       "<li>" + escHtml(L("حمایت: عدد پیشرفت کاملاً خودکار از دارمت خوانده می‌شود؛ اگر دارمت هدفی ندهد، هدف تعیین‌شده در پنل (یا تنظیمات سایت) استفاده می‌شود.", "Support: the progress number is read from Daramet automatically; if Daramet provides no goal, the goal set in this panel (or site config) is used.")) + "</li>" +
       "<li>" + escHtml(L("پس از هر ذخیرهٔ پروژه یا نوشته، نتیجهٔ ارسال IndexNow به Bing و Yandex بالای همین صفحه نشان داده می‌شود.", "After each project or post save, the IndexNow result for Bing and Yandex is shown at the top of this page.")) + "</li>" +
-      "<li>" + escHtml(L("آدرس وب‌هوک NoaPay:", "NoaPay webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></li>" +
+      "<li>" + escHtml(L("آدرس وب‌هوک NoaPay (خارج از مجموعهٔ پشتیبانی‌شدهٔ v1.0.0، تأیید‌نشده):", "NoaPay webhook URL (excluded from v1.0.0 supported set, unverified):")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></li>" +
       "<li>" + escHtml(L("این پنل با رمز STATS_PASSWORD محافظت می‌شود و در robots.txt بسته است.", "This panel is protected by STATS_PASSWORD and blocked in robots.txt.")) + "</li></ul></div>";
   }
   const html = "<!DOCTYPE html><html lang=\"" + escHtml(lang) + "\" dir=\"" + (lang === "fa" ? "rtl" : "ltr") + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +

@@ -58,6 +58,8 @@ Products live in KV as `shop:v1` and are edited only at `/admin?tab=products`: n
 
 The NoaPay API key and webhook secret are edited at `/admin?tab=payments` and stored in KV, not in this repository. The webhook is `/noapay/webhook` and checks the HMAC signature.
 
+> Note: NoaPay payments are excluded from the v1.0.0 supported feature set and are unverified; the gateway stays disabled by default until configured and tested.
+
 ### Admin panel
 
 `/admin` uses Basic auth with `STATS_PASSWORD` (any username, 10 characters or more). It has tabs for overview, products, custom payments, projects, posts, payments, guestbook, backup and help; `?tab=` and `?lang=fa|en` keep it usable without JavaScript. After a save, changed public URLs are submitted to IndexNow (Bing and Yandex) when a key is configured, and the Backup tab shows the last real response code from each endpoint. Restoring a backup is always preview first: the panel counts added, changed and removed projects, posts and products, asks for confirmation on a second page, and saves the current state so it can be downloaded with `/admin/content.json?previous=1`.
@@ -98,7 +100,7 @@ Checked on November 30, 2026 against the local Worker:
 
 Not verified here, and not claimed anywhere:
 
-- A real NoaPay payment or webhook delivery (needs a live key and a real order).
+- NoaPay payments are **excluded from the v1.0.0 supported feature set** and remain unverified: no real NoaPay payment or webhook delivery has been tested (needs a live key and a real order). The gateway stays disabled by default and is not part of v1.0.0.
 - Search Console coverage, rankings, Bing Webmaster data or any third-party mention.
 - The production KV contents; a local KV starts empty, so the local shop shows its empty state.
 

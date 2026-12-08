@@ -11,3 +11,6 @@ artifacts/
 
 # local logs
 .tmp/*.log
+
+# KV disaster-recovery dumps (may contain secrets)
+backups/

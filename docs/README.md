@@ -21,6 +21,7 @@ Everything in this folder documents the DevParsi site as it exists in this repos
 | [payment-integrity.md](payment-integrity.md) | NOWPayments IPN rules, NoaPay webhook, ledger, proven invariants |
 | [concurrency-and-locking.md](concurrency-and-locking.md) | Leases, fencing tokens, lock keys, guarantees and limits |
 | [storage-consistency.md](storage-consistency.md) | Which KV write is safe, what moved to Durable Object storage, bounds |
+| [release-notes.md](release-notes.md) | Release notes, including features excluded from v1.0.0 |
 | [production-readiness.md](production-readiness.md) | Measured evidence, prerequisites, scores, post-deploy checklist |
 | [production-readiness-report.md](production-readiness-report.md) | 2026-12-08 activation: real state, defects, fixes, live acceptance, per-task status |
 | [remediation-report.md](remediation-report.md) | Findings, changes, test results, remaining work |

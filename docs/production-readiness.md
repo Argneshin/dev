@@ -25,7 +25,7 @@ a live payment callback, browser accessibility runs, Lighthouse.
 1. `STATS_PASSWORD` secret (≥ 10 characters).
 2. `NOWPAYMENTS_IPN_SECRET` secret, matching the NOWPayments dashboard.
 3. `USD_TO_TOMAN` (or the live rate source) or crypto support cannot be counted.
-4. NoaPay `apiKey` + `webhookSecret` in KV via `/admin?tab=payments`.
+4. NoaPay `apiKey` + `webhookSecret` in KV via `/admin?tab=payments` (NoaPay is excluded from the v1.0.0 supported feature set and stays disabled by default; do not enable in v1.0.0).
 5. Durable Object binding `LOCK_DO` (already declared) — **do not remove it**;
    without it the lock degrades to a single isolate and the ledger falls back to
    the KV path.

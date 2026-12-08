@@ -107,9 +107,10 @@ Then `node tests/integration.local.mjs` (expects `BASE=http://127.0.0.1:3001`).
 ## Deploy steps
 
 1. `npm run check` (must print `OK`).
-2. `npm test` (63 unit tests, including branding, translation and auth coverage).
-3. `npm run test:seed`, start the local Worker as above, then `npm run test:integration` (70 checks).
-4. `npx wrangler deploy` — this targets `dev`, the Worker behind both custom domains (see
+2. `npm test` (unit tests, including branding, translation and auth coverage).
+3. `npm run test:seed`, start the local Worker as above, then `npm run test:integration` (integration checks).
+4. `npm run backup:kv` — raw KV snapshot to `backups/` (gitignored). Record the file name in the release notes; this is the rollback source for data. See [kv-backup-restore.md](kv-backup-restore.md).
+5. `npx wrangler deploy` — this targets `dev`, the Worker behind both custom domains (see
    [Hosts and Workers](#hosts-and-workers--read-before-every-deploy)). Never deploy to
    `aslicode`: that script does not exist any more, so wrangler would create a new Worker and the
    live site would keep the previous version.
