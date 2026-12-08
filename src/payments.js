@@ -78,3 +78,51 @@ export function canonicalVariants(sortedJson) {
   const escaped = plain.replace(/[\u007f-\uffff]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
   return [plain, escaped, escaped.replace(/\//g, "\\/")];
 }
+
+// --- canonical bases --------------------------------------------------------
+// The provider documents the signed string as the callback body with keys sorted
+// alphabetically, serialised compactly and hashed with HMAC-SHA512. Two bases
+// are in circulation and both are produced here:
+//
+//   1. every object's keys sorted at every level (its `sortObject` helper and
+//      the official Node SDK's `sortObjectDeep`) — this is what the provider
+//      itself signs;
+//   2. the documented one-liner `JSON.stringify(body, Object.keys(body).sort())`,
+//      which a lot of integrations copy verbatim (as does the PHP sample, with a
+//      single-level `ksort`).
+//
+// They differ only when the payload contains a nested object.
+
+// Recursively sorted copy of a parsed payload (base 1).
+export function sortKeysDeep(value) {
+  if (Array.isArray(value)) return value.map(sortKeysDeep);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const key of Object.keys(value).sort()) out[key] = sortKeysDeep(value[key]);
+    return out;
+  }
+  return value;
+}
+
+// The documented key-list form (base 2). A replacer *array* orders the top-level
+// keys and filters every nested object by that same list, so a nested `fee`
+// object serialises as `{}`: the form is lossy for nested fields by
+// construction. `nowPaymentsDecision` reads top-level fields only, so this
+// projection cannot change a credit decision (asserted in the tests).
+export function topLevelKeyListJson(body) {
+  return JSON.stringify(body, Object.keys(body).sort());
+}
+
+// Every canonical string accepted for one payload, deduplicated: both bases,
+// each in the plain, unicode-escaped and slash-escaped serialisations. The HMAC
+// secret is still the only authenticator — these are alternative spellings of
+// the same body, never a relaxation of the signature check.
+export function signatureCandidates(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return [];
+  const out = new Set();
+  for (const base of [JSON.stringify(sortKeysDeep(body)), topLevelKeyListJson(body)]) {
+    if (typeof base !== "string") continue;
+    for (const variant of canonicalVariants(base)) out.add(variant);
+  }
+  return [...out];
+}

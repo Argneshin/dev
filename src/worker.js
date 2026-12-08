@@ -48,7 +48,7 @@ import {
   DEFAULT_LOCK_WAIT_MS
 } from "./lock.js";
 import { readLimitedText, readLimitedJson, maxDepth, jsonBytes, BodyTooLargeError, BodyInvalidError } from "./http.js";
-import { NOWPAYMENTS_MAX_BODY, NOWPAYMENTS_SIGNATURE, nowPaymentsDecision, canonicalVariants } from "./payments.js";
+import { NOWPAYMENTS_MAX_BODY, NOWPAYMENTS_SIGNATURE, nowPaymentsDecision, signatureCandidates } from "./payments.js";
 import { LockDO } from "./lockdo.js";
 import { IPN_HISTORY_KEY, IPN_HISTORY_MAX, storedIpnEntry, describeIpn, summariseIpn, describeLedger, ipnOutcome } from "./ipnlog.js";
 
@@ -3434,15 +3434,6 @@ async function handleDeleteGuestbook(request, env) {
   }
 }
 var CRYPTO_KEY = "crypto:v1";
-function sortKeysDeep(o) {
-  if (Array.isArray(o)) return o.map(sortKeysDeep);
-  if (o && typeof o === "object") {
-    const r = {};
-    for (const k of Object.keys(o).sort()) r[k] = sortKeysDeep(o[k]);
-    return r;
-  }
-  return o;
-}
 async function hmacSha512Hex(secret, msg) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
@@ -3527,7 +3518,9 @@ async function handleNowPaymentsIpn(request, env, ctx) {
   // Recorded on every row so the panel shows which currency an event carried.
   const cur = String((body && body.price_currency) || "").trim().toUpperCase().slice(0, 8);
   const given = (request.headers.get("x-nowpayments-sig") || "").trim().toLowerCase();
-  const variants = canonicalVariants(JSON.stringify(sortKeysDeep(body)));
+  // Both documented bases (recursively sorted, and the top-level key-list form)
+  // in each supported escaping: see src/payments.js.
+  const variants = signatureCandidates(body);
   let sigOk = false;
   if (given && NOWPAYMENTS_SIGNATURE.test(given)) {
     for (const v of variants) {

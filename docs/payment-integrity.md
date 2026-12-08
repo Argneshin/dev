@@ -22,8 +22,31 @@ endpoint behaviour is tested by `tests/ipn.local.mjs` against a local Worker.
    rejected. Oversized → `413`.
 4. **Signature** — `x-nowpayments-sig` must be 128 lowercase hex characters and
    must equal HMAC-SHA512 of the key-sorted payload, compared with the
-   constant-time `safeEqual`. Three canonical forms are accepted (plain, unicode
-   escaped, slash escaped) because providers have shipped each. Failure → `401`.
+   constant-time `safeEqual`. Failure → `401`.
+
+   Accepted canonical strings (`signatureCandidates` in `src/payments.js`): two
+   documented bases, each in three serialisations, deduplicated.
+
+   | base | recipe |
+   |---|---|
+   | recursively sorted | every object's keys sorted at every level — the provider's `sortObject` helper and its official Node SDK's `sortObjectDeep` |
+   | top-level key list | the documented one-liner `JSON.stringify(body, Object.keys(body).sort())`, which integrations and the PHP sample (`ksort` at the top level) reproduce |
+
+   The serialisations are plain, `\uXXXX`-escaped and slash-escaped, because
+   providers have shipped each. The two bases are identical unless the payload
+   has a nested object, and they differ there: a replacer *array* filters nested
+   objects by the same key list, so the nested `fee` object serialises as `{}`.
+   That makes the key-list form lossy for nested fields by construction — which
+   is safe here only because `nowPaymentsDecision` reads top-level fields
+   exclusively, asserted by
+   `tests/payments.test.mjs` ("the lossy key-list form cannot change a credit
+   decision"). A body that re-uses such a signature while changing only `fee` is
+   still refused as a duplicate, because idempotency is keyed on `payment_id`,
+   not on the signature.
+
+   Every form is tested against the provider's own webhook example (the payments
+   callback with a nested `fee`) in `tests/payments.test.mjs`, and the endpoint
+   accepts that example signed under either base in `tests/ipn.local.mjs`.
 5. **Payload rules** (`nowPaymentsDecision`):
    - `payment_id` must be `[A-Za-z0-9_-]{1,64}` before it is used in a key or a
      log line;

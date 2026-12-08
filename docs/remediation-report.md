@@ -28,10 +28,11 @@ checks**, plus a CI workflow that also validates the bundle.
 4. Cross-isolate rate counters for money/credential buckets, plus `/mcp` limits.
 5. CI (syntax, unit, integration, bundle, audit, secret scan).
 
-**Remaining risks** are listed in section H; the largest are that the NOWPayments
-signature canonicalisation for nested payloads is unverified against a live
-callback, there is no external rate limit/WAF configured, and there is no alert
-sink.
+**Remaining risks** are listed in section H; the largest are that no live
+NOWPayments callback has been replayed end-to-end (both documented
+canonicalisations are now accepted and tested against the provider's example, but
+which one the provider actually signs for nested fields has not been observed),
+there is no external rate limit/WAF configured, and there is no alert sink.
 
 ## B. Findings
 
@@ -84,11 +85,12 @@ sink.
   idempotent credit keyed `np:<payment_id>`, idempotent view update under the
   `crypto` lock, `500` on storage failure so the provider retries safely, owner
   notification on every rejection.
-- **Proof:** `tests/payments.test.mjs` (11 cases) and `tests/ipn.local.mjs`
-  (9 endpoint checks: unsigned, wrong signature, EUR, malformed id, non-final
-  status, oversized body, credited, replay).
-- **Limits:** canonicalisation of nested objects unverified against a live
-  provider (see H).
+- **Proof:** `tests/payments.test.mjs` (18 cases) and `tests/ipn.local.mjs`
+  (11 endpoint checks: unsigned, wrong signature, EUR, malformed id, non-final
+  status, oversized body, credited, replay, plus the provider's own example
+  signed with each documented canonicalisation and a nested-`fee` replay).
+- **Limits:** both documented canonicalisations are covered, but neither has been
+  observed on a real callback (see H).
 
 ### H1 — Rate limiting was per-isolate (High)
 
@@ -258,11 +260,14 @@ surface. Rationale per score is in `docs/production-readiness.md`.
 
 **Must fix before relying on crypto donations**
 
-1. Verify the NOWPayments signature against one real `finished` callback whose
-   payload includes the nested `fee` object. The current code tries three
-   canonical forms of a deeply key-sorted string; if the provider signs with a
-   top-level key list, nested objects differ. Capture the raw body and the header,
-   then adjust `canonicalVariants` if needed.
+1. Confirm the NOWPayments signature against one real `finished` callback whose
+   payload includes the nested `fee` object. The code now accepts both documented
+   bases — a deeply key-sorted body and the documented top-level key list
+   `JSON.stringify(body, Object.keys(body).sort())` — each in three
+   serialisations, so either choice the provider makes validates. What cannot be
+   known from the documentation alone is which one it actually uses; the admin
+   panel's IPN log shows a signature mismatch if neither matches. Capture the raw
+   body and the header from the first real callback as a fixture.
 
 **Should fix soon**
 

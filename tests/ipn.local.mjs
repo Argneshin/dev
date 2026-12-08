@@ -57,6 +57,56 @@ check("an unsigned IPN is refused", unsigned.status === 401, String(unsigned.sta
 const badSig = await post(base, { sig: "a".repeat(128) });
 check("a wrong signature is refused", badSig.status === 401, String(badSig.status));
 
+// Both documented canonicalisations of the provider's own webhook example (the
+// one with the nested `fee` object) must be accepted.
+const documented = {
+  payment_id: 123456789,
+  parent_payment_id: 987654321,
+  invoice_id: null,
+  payment_status: "finished",
+  pay_address: "address",
+  payin_extra_id: null,
+  price_amount: 1,
+  price_currency: "usd",
+  pay_amount: 15,
+  actually_paid: 15,
+  actually_paid_at_fiat: 0,
+  pay_currency: "trx",
+  order_id: null,
+  order_description: null,
+  purchase_id: "123456789",
+  outcome_amount: 14.8106,
+  outcome_currency: "trx",
+  payment_extra_ids: null,
+  fee: { currency: "btc", depositFee: 0.09853637216235617, withdrawalFee: 0, serviceFee: 0 }
+};
+const keyListJson = JSON.stringify(documented, Object.keys(documented).sort());
+const keyListSig = createHmac("sha512", SECRET).update(keyListJson).digest("hex");
+const keyList = await post(documented, { sig: keyListSig });
+check(
+  "the documented example is accepted when signed with the top-level key-list form",
+  keyList.status === 200 && keyList.json && keyList.json.counted === true,
+  JSON.stringify(keyList.json)
+);
+const deep = await post({ ...documented, payment_id: 123456788 });
+check(
+  "the documented example is accepted when signed with the recursively sorted form",
+  deep.status === 200 && deep.json && deep.json.counted === true,
+  JSON.stringify(deep.json)
+);
+// The top-level form does not bind nested fields, so this body re-uses the
+// accepted signature above while changing `fee`. Idempotency is keyed on
+// payment_id, not on the signature, so it must not buy a second credit.
+const feeReplay = await post(
+  { ...documented, fee: { currency: "btc", depositFee: 999, withdrawalFee: 999, serviceFee: 999 } },
+  { sig: keyListSig }
+);
+check(
+  "changing only the nested fee does not buy a second credit for the same payment",
+  feeReplay.status === 200 && feeReplay.json && feeReplay.json.duplicate === true && feeReplay.json.counted !== true,
+  JSON.stringify(feeReplay.json)
+);
+
 const eur = await post({ ...base, payment_id: 111, price_currency: "eur", actually_paid_at_fiat: 5 });
 check("a non-USD price currency is not credited", eur.status === 200 && eur.json && eur.json.counted === false, JSON.stringify(eur.json));
 
