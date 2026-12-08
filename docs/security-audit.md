@@ -34,7 +34,7 @@ the local build scripts. No production traffic was changed.
 | In-memory rate limit | PARTIAL | Per isolate unless `RATE_LIMITER` is bound; add a Cloudflare WAF rate-limit rule for the account-level layer. |
 | Achievements in `localStorage` | ACCEPTED | Cosmetic only; no payment, permission or access is granted from them. |
 | CSP allows `unsafe-inline` (none) | RESOLVED | Both `script-src` and `style-src` now use a per-request nonce and contain no `'unsafe-inline'`. Inline `style="…"` attributes were converted to classes/data attributes, and all `<style>` elements carry the nonce. Cloudflare Web Analytics beacon loads under the new CSP (verified: `static.cloudflareinsights.com/beacon.min.js` → 200, no console violation). |
-| Real production verification | BLOCKED | No credentials in this environment. |
+| Real production verification | DONE (2026-12-08) | Verified against the live Worker; see the production pass below and [production-readiness-report.md](production-readiness-report.md). |
 
 ## 2026-12-08 production pass
 

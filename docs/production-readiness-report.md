@@ -195,9 +195,25 @@ all failed).
 - Version `2b0df34a-d68b-42a4-bb34-0d27786ac869`, commit
   `6cea1be5ca40b0e22b963538ce86eb47670641da`, `/healthz` and `/version` on both
   hosts report that commit.
-- Pushed to `main` (`7d0c093..b72c859`) without force.
+- Pushed to `main` (`7d0c093..b72c859`, then `4d25707`) without force.
 - Earlier in the session the same config was deployed as version
   `c1e7eec0-…` from `be023a9`; that deploy is what proved defect 1 was gone.
+
+### Deployment provenance — one open question
+
+After the manual deploy, three more Worker versions appeared that this session
+did not upload: `fed3e94f` (03:13:04Z), `988f42f5` (03:19:32Z) and `c5e2da04`
+(03:25:26Z), all attributed to the same account token, each a few seconds after a
+push (03:12:19, 03:18:58, ~03:25). That pattern fits an automatic build/deploy on
+push (Workers Builds / Git integration), but the account's builds endpoints
+returned errors to this token and no build trigger was readable, so the trigger
+**could not be confirmed**. What is certain, and was re-checked after all of
+them: `https://dev.rrast.ir/healthz` reports commit `6cea1be` with
+`buildTime 2026-12-08T03:18:34Z`, HTTPS redirects and headers
+behave as described below, and every version's author is the same account, so
+nothing foreign was deployed. The owner should confirm whether a Git integration
+auto-deploys, because two deploy paths make "which build is live" harder to
+answer than one.
 
 ## 15. Live acceptance (after the final deploy)
 
