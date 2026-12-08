@@ -16,6 +16,7 @@ export const IPN_OUTCOMES = {
   duplicate: { tone: "warn", fa: "تکراری، دوباره ثبت نشد", en: "duplicate, not credited" },
   rejected: { tone: "bad", fa: "رد شد", en: "rejected" },
   bad_sig: { tone: "bad", fa: "امضای نامعتبر", en: "bad signature" },
+  not_configured: { tone: "bad", fa: "اندپوینت تنظیم نشده", en: "endpoint not configured" },
   ledger_failed: { tone: "bad", fa: "خطای ثبت در دفتر", en: "ledger write failed" },
   view_failed: { tone: "warn", fa: "خطای به‌روزرسانی نما", en: "summary refresh failed" },
   no_rate: { tone: "bad", fa: "بدون نرخ تبدیل", en: "no exchange rate" },

@@ -3501,7 +3501,21 @@ async function rememberCryptoCredit(env, credit) {
 }
 async function handleNowPaymentsIpn(request, env, ctx) {
   const secret = getEnv(env, "NOWPAYMENTS_IPN_SECRET");
-  if (!secret || !env.STATS_KV) return new Response("not configured", { status: 503 });
+  if (!secret || !env.STATS_KV) {
+    // An unconfigured endpoint refuses real payments with 503. Record that
+    // state wherever it can be read, so the panel and the owner's Telegram show
+    // it exactly like a rejected signature instead of only Cloudflare logs.
+    const why = env && env.STATS_KV ? "NOWPAYMENTS_IPN_SECRET is not set" : "STATS_KV is not bound";
+    if (env && env.STATS_KV) await ipnLog(env, { r: "not_configured", why });
+    notifyTelegram(
+      env,
+      ctx,
+      "⚠️ <b>NOWPayments IPN not recorded: the endpoint is not configured</b>\n" +
+        tgEscape(why) +
+        "\nPayments are answered 503 and stay uncredited until this is fixed."
+    );
+    return new Response("not configured", { status: 503 });
+  }
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
   let body;
   try {

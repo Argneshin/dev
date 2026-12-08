@@ -16,7 +16,12 @@ endpoint behaviour is tested by `tests/ipn.local.mjs` against a local Worker.
 1. **Method** — only `POST` (405 otherwise). The route ignores non-POST before
    the handler, and the handler checks again.
 2. **Configured** — without `NOWPAYMENTS_IPN_SECRET` or KV the endpoint answers
-   `503` instead of pretending to accept.
+   `503` instead of pretending to accept. Each such request is recorded in the
+   IPN history as `endpoint not configured` with the missing variable as the
+   reason (and sent to Telegram), so a secret that was never set or was rotated
+   wrongly is visible in the panel exactly like a rejected signature, instead of
+   only in Cloudflare logs. Without KV there is nowhere to store the record; the
+   Telegram alert is still attempted.
 3. **Body size** — `Content-Length` is rejected above 16 KB before the body is
    read, and the real body is re-checked (`src/http.js`). Nested depth above 8 is
    rejected. Oversized → `413`.
@@ -78,6 +83,7 @@ forever — it is logged and the owner is alerted instead.
 
 | Failure | Response | Effect |
 |---|---|---|
+| Secret or KV missing | `503` | logged as `endpoint not configured`, owner alerted; nothing is credited |
 | Ledger write fails | `500` | provider retries; the retry is safe |
 | View write fails after the ledger write | `500` | provider retries; the ledger is already durable, the retry repairs the view |
 | Telegram fails | unaffected | `notifyTelegram` is best effort |
@@ -90,8 +96,8 @@ below the NoaPay settings:
 - **Recent NOWPayments IPN events** — the last 15 of the 50 kept records, each
   with time (UTC), outcome badge (accepted / rejected / duplicate / ignored),
   payment id, price currency and reason (`price currency EUR is not USD`,
-  `malformed payment id`, `signature mismatch`, `already credited`, …), plus a
-  count per outcome. A rejected real payment is therefore visible without
+  `malformed payment id`, `signature mismatch`, `already credited`,
+  `NOWPAYMENTS_IPN_SECRET is not set`, …), plus a count per outcome. A rejected real payment is therefore visible without
   reading Cloudflare logs. The IPN URL is printed in the box for reference.
 - **Ledger consistency** — runs `ledgerConsistency()` on page load. The legacy
   KV value is frozen after the migration, so the check measures *coverage*: “the

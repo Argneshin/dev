@@ -41,6 +41,8 @@ test("unknown outcomes get a muted label instead of crashing the panel", () => {
   assert.equal(ipnOutcome("").en, "unknown");
   assert.equal(ipnOutcome("counted").tone, "ok");
   assert.equal(ipnOutcome("bad_sig").tone, "bad");
+  assert.equal(ipnOutcome("not_configured").tone, "bad");
+  assert.equal(ipnOutcome("not_configured").en, "endpoint not configured");
   assert.equal(ipnOutcome("duplicate").tone, "warn");
 });
 
@@ -66,13 +68,16 @@ test("the summary counts accepted, rejected, duplicate and ignored in order", ()
     { r: "duplicate" },
     { r: "rejected" },
     { r: "bad_sig" },
+    // An endpoint that answers 503 because its secret is missing is a refused
+    // payment, so it belongs in the same "rejected" count as a bad signature.
+    { r: "not_configured", why: "NOWPAYMENTS_IPN_SECRET is not set" },
     { r: "ignored" },
     { r: "too_large" },
     { r: "counted" }
   ];
   const s = summariseIpn(list, 3);
-  assert.equal(s.total, 7);
-  assert.deepEqual(s.counts, { accepted: 2, rejected: 3, duplicate: 1, ignored: 1, other: 0 });
+  assert.equal(s.total, 8);
+  assert.deepEqual(s.counts, { accepted: 2, rejected: 4, duplicate: 1, ignored: 1, other: 0 });
   assert.equal(s.events.length, 3, "the panel only renders the newest rows");
   assert.equal(s.events[0].code, "counted");
 });
