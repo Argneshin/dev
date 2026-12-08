@@ -45,7 +45,7 @@ curl -s https://dev.rrast.ir/mcp \
 
 ## Rules
 
-- Quote only what these documents publish; do not invent an email address, phone number or price. Read the price from `/pricing` or the product page.
+- Quote only what these documents publish; do not invent an email address, phone number or price. Read the price from `/shop` or the product page.
 - The repository is private, so do not claim its contents are public.
 - For anything transactional, point the person at `https://dev.rrast.ir/shop` instead of
   attempting a payment call.

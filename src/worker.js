@@ -4384,7 +4384,6 @@ function renderProsePage(slug, base, lang) {
   let body = tr(page.body, lang).map(para).join("\n");
   if (slug === "about") body = atAGlanceHtml(lang) + "\n" + body;
   if (slug === "about") body += faqHtml(lang);
-  if (slug === "pricing") body = pricingHtml(base, lang, body);
   const type = slug === "contact" ? "ContactPage" : slug === "about" ? "AboutPage" : "WebPage";
   const graph = [{
     "@type": type,
@@ -4401,22 +4400,6 @@ function renderProsePage(slug, base, lang) {
   if (SEO_UPDATED) graph[0].dateModified = SEO_UPDATED;
   graph.push(breadcrumb([{ name: SITE.name, url: base + "/" }, { name: title, url }]));
   if (slug === "about") graph.push(...faqGraph(base, lang));
-  if (slug === "pricing") graph.push({
-    "@type": "Product",
-    "@id": base + "/shop#custom",
-    name: lang === "fa" ? "پرداخت مبلغ دلخواه" : "Custom amount payment",
-    description: lang === "fa" ? "پرداخت هر مبلغی با فاکتور امن NoaPay از دکمهٔ گوشهٔ صفحهٔ فروشگاه." : "Pay any amount by secure NoaPay invoice from the corner button on the shop page.",
-    url: base + "/shop",
-    brand: { "@type": "Brand", name: "DevParsi" },
-    offers: {
-      "@type": "Offer",
-      price: "1000",
-      priceCurrency: "IRT",
-      availability: "https://schema.org/InStock",
-      url: base + "/shop",
-      priceSpecification: { "@type": "PriceSpecification", minPrice: "1000", priceCurrency: "IRT" }
-    }
-  });
   return docShell({ base, lang, current: slug, title, desc, url, eyebrow: tr(NAV_LABELS[slug], lang), urlFor: (l) => pageUrlFor(base, slug, l), md: "/" + slug + ".md", body, graph });
 }
 function renderProseMarkdown(slug, base, lang) {
@@ -4440,25 +4423,7 @@ function renderProseMarkdown(slug, base, lang) {
   if (SEO_EMAIL) facts.push("- " + (lang === "fa" ? "ایمیل: " : "Email: ") + SEO_EMAIL);
   if (SEO_SINCE) facts.push("- " + (lang === "fa" ? "در برنامه‌نویسی از: " : "Programming since: ") + SEO_SINCE);
   out.push(...facts, "");
-  if (slug === "pricing") {
-    // Same data as the HTML page, in the same order, so the two twins read alike.
-    const d = pricingData(base, lang);
-    out.push("> " + d.badges.join(" · "), "");
-    for (const c of d.cards) {
-      out.push("## " + c.title, "", "**" + c.price + "** " + c.unit, "", c.desc, "");
-      for (const i of c.items) out.push("- " + i);
-      out.push("", "[" + c.cta + "](" + c.href + ")", "");
-    }
-    out.push("## " + d.stepsHeading, "");
-    d.steps.forEach((x, i) => out.push(i + 1 + ". " + x));
-    out.push("", "## " + d.notesHeading, "");
-    for (const t of tr(page.body, lang)) out.push(t, "");
-    out.push("## " + d.faqHeading, "");
-    for (const q of d.faq) out.push("### " + q[0], "", q[1], "");
-    out.push(d.cta.text, "", "[" + d.cta.label + "](" + d.cta.href + ")", "");
-  } else {
-    for (const t of tr(page.body, lang)) out.push(t, "");
-  }
+  for (const t of tr(page.body, lang)) out.push(t, "");
   if (slug === "about" && SEO_FAQ.length) {
     out.push("## " + tr(T.faqTitle, lang), "");
     for (const f of SEO_FAQ) out.push("### " + tr(f.q, lang), "", tr(f.a, lang), "");
@@ -4726,7 +4691,7 @@ function docShell(o) {
   const url = o.url;
   const urlFor = o.urlFor || ((l) => url);
   const homeFor = (l) => base + (l === DEFAULT_LANG ? "/" : "/?lang=" + l);
-  const nav = ["about", "projects", "blog", "shop", "pricing", "entities", "contact", "privacy"].map((k) =>
+  const nav = ["about", "projects", "blog", "shop", "entities", "contact", "privacy"].map((k) =>
     '<a href="' + escHtml(pageUrlFor(base, k, lang)) + '"' + (k === o.current ? ' aria-current="page"' : "") + ">" + escHtml(tr(NAV_LABELS[k], lang)) + "</a>"
   ).join("");
   const langSwitch = LANGS.map((l) =>
@@ -5253,8 +5218,6 @@ async function handleShopMarkdown(url, env) {
   const catalogFailed = catalog.status === "error" || catalog.status === "unavailable";
   const out = ["# " + S("فروشگاه — عرشیا محبی (DevParsi)", "Shop — Arshia Mohebi (DevParsi)"), ""];
   out.push(S("محصولات با قیمت به تومان. پرداخت با فاکتور امن یا صفحهٔ فروشگاه محصول.", "Products are priced in Toman. Pay with a secure invoice or on the product's own store page."), "");
-  // The HTML page links the price page in the same place; the twin keeps the CTA.
-  out.push("[" + S("همهٔ قیمت‌ها در یک صفحه", "All prices on one page") + "](" + base + "/pricing" + (lang === DEFAULT_LANG ? "" : "?lang=" + lang) + ")", "");
   // The empty and error copy is word for word the copy the HTML page shows: the
   // same heading, then the same sentence, so a reader switching twins sees one text.
   if (!products.length) {
@@ -6369,7 +6332,7 @@ async function handleAdminContent(request, env) {
         : '<p class="adm-note c-warn">' + escHtml(L("دارمت الان پاسخ نداد؛ آخرین مقدار ذخیره‌شده روی سایت نمایش داده می‌شود.", "Daramet did not answer; the last saved value is shown on the site.")) + "</p>") +
       "</div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("میان‌برهای سایت", "Site shortcuts")) + "</h2><p class=\"adm-note adm-shortcuts\">" +
-      ['/', '/shop', '/projects', '/blog', '/pricing', '/entities', '/stats'].map((u) => '<a href="' + u + '" target="_blank" rel="noopener" class="fw7-link">' + u + "</a>").join("") + "</p></div>";
+      ['/', '/shop', '/projects', '/blog', '/entities', '/stats'].map((u) => '<a href="' + u + '" target="_blank" rel="noopener" class="fw7-link">' + u + "</a>").join("") + "</p></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("آخرین سفارش‌ها", "Latest orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.slice(0, 5).map((o) => '<div class="adm-item"><div class="grow"><b>' + escHtml(o.product_name || o.desc || o.kind || o.ref) + '</b><span class="sub">' + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || o.updated || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops">' + admStatusBadge(o.status, lang) + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
   } else if (tab === "products") {
     panel += '<div class="adm-box"><div class="flex-between"><div><h2 class="m-0">' + escHtml(L("محصولات فروشگاه", "Shop products")) + '</h2><p class="hint m-2-0-0">' + escHtml(L("هر محصول را اینجا بسازید؛ در صفحهٔ /shop با قیمت تومان نمایش داده می‌شود.", "Create each product here; it appears on /shop priced in Toman.")) + "</p></div></div></div>";
