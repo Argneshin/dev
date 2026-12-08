@@ -1,0 +1,28 @@
+name: release-tag
+
+# Temporary workflow: creates and pushes the annotated v1.0.0 tag.
+on:
+  push:
+    branches: [release-tag]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: c219fb7a772f4cc02679c1f0197132efbb0a7363
+      - name: Create and push annotated tag
+        run: |
+          if git ls-remote --tags origin refs/tags/v1.0.0 | grep -q .; then
+            echo "tag v1.0.0 already exists on remote"
+            exit 0
+          fi
+          git config user.name "TheAsli"
+          git config user.email "ashi.void@gmail.com"
+          git tag -a v1.0.0 -m "v1.0.0" c219fb7a772f4cc02679c1f0197132efbb0a7363
+          git push origin refs/tags/v1.0.0:refs/tags/v1.0.0
