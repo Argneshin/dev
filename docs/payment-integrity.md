@@ -7,6 +7,15 @@ figure is a view of it.
 
 ## NOWPayments IPN
 
+Production status (2026-12-08): the endpoint is live on
+`https://dev.rrast.ir/api/nowpayments-ipn` and fails safe — `GET` answers `405`
+with `allow: POST`, a plaintext `POST` is answered with `308` to HTTPS, and an
+unsigned or unconfigured `POST` is refused (`401` / `503 not configured`, with the
+attempt recorded in the IPN history). `NOWPAYMENTS_IPN_SECRET` and `USD_TO_TOMAN`
+are **not set on the Worker**, so no real payment has been credited and no charge
+was made for testing. Full evidence and the owner actions are in
+[production-readiness-report.md](production-readiness-report.md).
+
 Endpoint: `POST /api/nowpayments-ipn`. Rules live in `src/payments.js`
 (`nowPaymentsDecision`) and are unit tested in `tests/payments.test.mjs`;
 endpoint behaviour is tested by `tests/ipn.local.mjs` against a local Worker.

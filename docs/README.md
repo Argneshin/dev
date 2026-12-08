@@ -22,6 +22,7 @@ Everything in this folder documents the DevParsi site as it exists in this repos
 | [concurrency-and-locking.md](concurrency-and-locking.md) | Leases, fencing tokens, lock keys, guarantees and limits |
 | [storage-consistency.md](storage-consistency.md) | Which KV write is safe, what moved to Durable Object storage, bounds |
 | [production-readiness.md](production-readiness.md) | Measured evidence, prerequisites, scores, post-deploy checklist |
+| [production-readiness-report.md](production-readiness-report.md) | 2026-12-08 activation: real state, defects, fixes, live acceptance, per-task status |
 | [remediation-report.md](remediation-report.md) | Findings, changes, test results, remaining work |
 | [payment-reliability.md](payment-reliability.md) | Order cycle, webhook, idempotency, retry, recovery |
 | [backup-restore.md](backup-restore.md) | Backup format, restore, rollback, recovery tests |

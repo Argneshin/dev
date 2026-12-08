@@ -21,6 +21,7 @@
 | [payment-reliability.md](payment-reliability.md) | چرخهٔ سفارش، وب‌هوک، Idempotency، Retry، Recovery |
 | [backup-restore.md](backup-restore.md) | ساختار بکاپ، Restore، Rollback، تست بازیابی |
 | [deployment.md](deployment.md) | Bindings، Secrets، Migration، Deploy، Rollback |
+| [production-readiness-report.md](production-readiness-report.md) | فعال‌سازی ۲۰۲۶-۱۲-۰۸: وضعیت واقعی، نقص‌ها، اصلاح‌ها، پذیرش زنده، وضعیت هر کار |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | روش فرستادن تغییر |
 | [../SECURITY.md](../SECURITY.md) | روش گزارش مشکل امنیتی |
 
