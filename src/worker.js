@@ -31,6 +31,7 @@ import { restoreListDiff, restorePlanCounts } from "./restore.js";
 import { COMMIT, BUILD_TIME } from "./version.js";
 import { readDaramet, mergeDaramet } from "./daramet.js";
 import { safeEqual, basicPassword } from "./auth.js";
+import { isNoaPayConfigured, validateNoaPayConfig, normalizeNoaPayConfig } from "./noapay.js";
 import {
   lockKey,
   lockTtl,
@@ -5028,7 +5029,7 @@ async function refreshNoaPayOrder(env, refOrToken, cfg) {
 // updated, and every failure leaves a state that can be checked by hand.
 async function startInvoiceOrder(env, request, draft, lang) {
   const cfg = await noapayConfig(env);
-  if (!cfg.apiKey) return shopRedirect(request, "unconfigured", lang);
+  if (!isNoaPayConfigured(cfg)) return shopRedirect(request, "unconfigured", lang);
   let order;
   try {
     order = await noapayCreateOrder(env, draft);
@@ -5711,7 +5712,7 @@ const NOAPAY_STATUS = {
 async function handleNoaPayWebhook(request, env) {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const cfg = await noapayConfig(env);
-  const secret = cfg.webhookSecret || "";
+  const secret = isNoaPayConfigured(cfg) ? (cfg.webhookSecret || "") : "";
   let text;
   try {
     text = await readLimitedText(request, 32 * 1024);
@@ -6454,6 +6455,7 @@ async function handleAdminContent(request, env) {
       admInput("npApiKey", L("کلید API", "API key"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.apiKey ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
       admInput("npWebhookSecret", L("کلید امضای وب‌هوک", "Webhook signing secret"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.webhookSecret ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
       '<p class="adm-note">' + escHtml(L("آدرس وب‌هوک:", "Webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></p>" +
+      '<p class="adm-note">' + escHtml(L("وضعیت پرداخت:", "Payment availability:")) + ' <b>' + escHtml(isNoaPayConfigured(cfg) ? L("فعال", "Enabled") : L("غیرفعال — کلیدها یا امضای وب‌هوک تنظیم نشده/نامعتبرند", "Disabled — API key or webhook secret missing or invalid")) + '</b></p>' +
       '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ تنظیمات پرداخت", "Save payment settings")) + "</button></p></form></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("سفارش‌ها", "Orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.map((o) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(o.product_name || o.desc || o.key) + '</b><span class="sub">' + escHtml(o.kind === "shop" ? L("فروشگاه", "shop") : L("پرداخت دلخواه", "custom")) + " · " + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || "").slice(0, 16).replace("T", " ")) + '</span>' + (o.note ? '<span class="sub" style="color:var(--danger,#c0392b)">' + escHtml(String(o.note).slice(0, 120)) + '</span>' : '') + '</div><div class="ops">' + admStatusBadge(o.status, lang) + (o.invoice_token ? ' <a class="adm-btn ghost" href="https://noapay.org/invoice/' + escHtml(o.invoice_token) + '" target="_blank" rel="noopener">' + escHtml(L("فاکتور", "Invoice")) + "</a>" : "") + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
     panel += await ipnAdminBoxes(env, lang, L);
@@ -6723,8 +6725,20 @@ async function handleContentPost(request, env, ctx) {
       const newSecret = get("npWebhookSecret");
       // An empty box means "keep what is already saved": the panel never echoes
       // the stored key or secret back into the page.
-      if (newKey) cfg.apiKey = newKey;
-      if (newSecret) cfg.webhookSecret = newSecret;
+      if (newKey) {
+        const v = validateNoaPayConfig({ apiKey: newKey, webhookSecret: cfg.webhookSecret || "" });
+        if (!v.apiKeyPresent || v.apiKeyPlaceholder || v.reasons.includes("api_key_too_short") || v.reasons.includes("api_key_has_whitespace")) {
+          return fail(L("کلید API نامعتبر یا placeholder است.", "API key is invalid or a placeholder."));
+        }
+        cfg.apiKey = newKey;
+      }
+      if (newSecret) {
+        const v = validateNoaPayConfig({ apiKey: cfg.apiKey || "", webhookSecret: newSecret });
+        if (!v.webhookSecretPresent || v.webhookSecretPlaceholder || v.reasons.includes("webhook_secret_too_short") || v.reasons.includes("webhook_secret_has_whitespace")) {
+          return fail(L("کلید امضای وب‌هوک نامعتبر یا placeholder است.", "Webhook signing secret is invalid or a placeholder."));
+        }
+        cfg.webhookSecret = newSecret;
+      }
       await saveNoaPayConfig(env, cfg);
       msg = "NoaPay config saved.";
     } else if (action === "ad.save") {

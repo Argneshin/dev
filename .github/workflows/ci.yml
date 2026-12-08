@@ -98,6 +98,34 @@ jobs:
         if: failure()
         run: tail -100 /tmp/dev.log
 
+  a11y:
+    name: Accessibility checks (axe + Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Seed local KV and start the Worker
+        run: |
+          rm -rf .wrangler/state
+          npm run test:seed
+          printf 'STATS_PASSWORD=local-test-password-123\nINDEXNOW_DISABLED=1\n' > .dev.vars
+          nohup npx wrangler dev --port 3001 --ip 127.0.0.1 --persist-to .wrangler/state > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            sleep 1
+            if curl -fsS -o /dev/null http://127.0.0.1:3001/healthz; then exit 0; fi
+          done
+          echo "the local Worker did not start"; tail -50 /tmp/dev.log; exit 1
+      - run: npm run test:a11y
+      - name: Show the server log on failure
+        if: failure()
+        run: tail -100 /tmp/dev.log
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
