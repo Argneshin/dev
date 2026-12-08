@@ -175,8 +175,8 @@ export default {
   donate: {
     enabled: true,
     title: { fa: "حمایت از من", en: "Support me" },
-    goalName: { fa: "راه اندازی پلتفرم روراست", en: "Launch the RooRast platform" }, // fallback only; Daramet's title wins when reachable
-    goal: 100000000, //            fallback goal amount; Daramet's goal wins when reachable
+    goalName: { fa: "راه اندازی پلتفرم روراست", en: "Launch the RooRast platform" }, // site's authoritative goal name; Daramet's title wins when reachable
+    goal: 100000000, //           authoritative goal amount; Daramet only supplies the raised total
     currency: { fa: "تومان", en: "Toman" },
     button: { label: { fa: "حمایت", en: "Donate" }, url: "https://daramet.com/AsliCode" }, // url "" hides the button
     crypto: { label: { fa: "کریپتو ⚡", en: "Crypto ⚡" }, url: "" },

@@ -6335,7 +6335,7 @@ async function handleAdminContent(request, env) {
   const today = new Date().toISOString().slice(0, 10);
   const todayViews = Object.keys((clicks.days && clicks.days[today]) || {}).filter((k) => k === "page" || k.indexOf("u:") === 0).reduce((n, k) => n + (clicks.days[today][k] || 0), 0);
   const dm = DM_ON ? await darametStats() : null;
-  const goal = DONATE.goal || (dm && dm.goal > 0 ? dm.goal : 0);
+  const goal = DONATE.goal || 0;
   const current = dm ? dm.total : 0;
   const pct = goal > 0 ? Math.max(0, Math.min(100, Math.round(current / goal * 1000) / 10)) : 0;
   const tabLink = (id, label, count) => '<a href="' + admUrl(id, lang) + '"' + (id === tab ? ' aria-current="true"' : "") + ">" + escHtml(label) + (count != null ? ' <span class="n">' + count + "</span>" : "") + "</a>";

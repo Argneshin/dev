@@ -88,18 +88,19 @@ test("with no cache at all a failure is unavailable, not a zeroed or full bar", 
   assert.equal(data.last, null);
 });
 
-test("a changed campaign goal is used instead of the cached goal", async () => {
+test("the site's configured goal wins over Daramet's and cached goals", async () => {
   const dm = await readDaramet(mock({ totalAmountCount: "250000", totalDonateCount: "3" }, { campaign: [{ campaign_goal: "500000", title: "new goal" }] }), OPTS);
   const prev = { total: 100000, goal: 1000000, count: 1, saved: "2026-01-01T00:00:00.000Z" };
-  const data = mergeDaramet(dm, prev, { fallbackGoal: 0, fallbackTitle: "x", link: "" });
-  assert.equal(data.goal, 500000);
-  assert.equal(data.percent, 50);
+  const data = mergeDaramet(dm, prev, { fallbackGoal: 900000, fallbackTitle: "x", link: "" });
+  assert.equal(data.goal, 900000);
+  assert.equal(data.current, 250000);
+  assert.equal(data.percent, Math.round(250000 / 900000 * 1000) / 10);
   assert.equal(data.stale, false);
 });
 
 test("a completed campaign is capped at 100 percent", async () => {
   const dm = await readDaramet(mock({ totalAmountCount: "3000000", totalDonateCount: "9" }, { campaign: [{ campaign_goal: "2000000" }] }), OPTS);
-  const data = mergeDaramet(dm, null, { fallbackGoal: 0, fallbackTitle: "x", link: "" });
+  const data = mergeDaramet(dm, null, { fallbackGoal: 2000000, fallbackTitle: "x", link: "" });
   assert.equal(data.percent, 100);
 });
 
