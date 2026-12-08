@@ -32,7 +32,7 @@ export default {
   // /robots.txt, /sitemap.xml and /llms.txt. Write the name the way people
   // actually search for it — that is what decides whether you get found.
   seo: {
-    siteUrl: "https://arshia.rrast.ir", // the real address; previews still point here
+    siteUrl: "https://dev.rrast.ir", // the real address; previews still point here
     fullName: { fa: "عرشیا محبی", en: "Arshia Mohebi" },
     jobTitle: { fa: "برنامه‌نویس Go", en: "Go developer" },
     title: {

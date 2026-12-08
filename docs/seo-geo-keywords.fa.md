@@ -12,7 +12,7 @@
 |---|---|
 | نام نمایشی | عرشیا محبی (DevParsi) |
 | انگلیسی | Arshia Mohebi (DevParsi) |
-| دامنهٔ اصلی | `https://arshia.rrast.ir` |
+| دامنهٔ اصلی | `https://dev.rrast.ir` |
 | شخص | عرشیا محبی، برنامه‌نویس Go در تیم Argneshin |
 | نام کاری | DevParsi |
 | زبان‌ها | فارسی (`fa-IR`، پیش‌فرض، RTL) و انگلیسی (`en`، LTR) |
@@ -116,11 +116,11 @@
 ```bash
 npm run check
 # با یک Worker محلی در حال اجرا:
-curl -sI https://arshia.rrast.ir/sitemap.xml
-curl -s  https://arshia.rrast.ir/robots.txt
-curl -s  https://arshia.rrast.ir/llms.txt
-curl -s  https://arshia.rrast.ir/keywords.txt | head
-curl -s  https://arshia.rrast.ir/entities.md | head
+curl -sI https://dev.rrast.ir/sitemap.xml
+curl -s  https://dev.rrast.ir/robots.txt
+curl -s  https://dev.rrast.ir/llms.txt
+curl -s  https://dev.rrast.ir/keywords.txt | head
+curl -s  https://dev.rrast.ir/entities.md | head
 ```
 
 برای وضعیت زندهٔ ارسال‌ها، `/admin?tab=backup` را باز کنید و کادر IndexNow را بخوانید: زمان، تعداد URL، تعداد ناموفق و کد پاسخ واقعی هر سرویس را نشان می‌دهد.

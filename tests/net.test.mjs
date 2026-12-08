@@ -59,14 +59,14 @@ test("DNS answers must all be public", () => {
 test("cross-site POST detection allows same-origin and local dev, refuses a foreign origin", async () => {
   const { crossSite } = await import("../src/net.js");
   const req = (origin, host, extra = {}) => ({
-    url: "https://arshia.rrast.ir/api/shop/order",
+    url: "https://dev.rrast.ir/api/shop/order",
     headers: new Headers(Object.assign({ origin, host }, extra))
   });
-  assert.equal(crossSite(req("https://arshia.rrast.ir", "arshia.rrast.ir")), false);
-  assert.equal(crossSite(req("https://evil.example", "arshia.rrast.ir")), true);
+  assert.equal(crossSite(req("https://dev.rrast.ir", "dev.rrast.ir")), false);
+  assert.equal(crossSite(req("https://evil.example", "dev.rrast.ir")), true);
   assert.equal(crossSite(req("https://evil.example", "127.0.0.1:3002")), false, "loopback dev exception");
   assert.equal(crossSite(req("https://evil.example", "127.0.0.1:3002", { "x-forwarded-host": "evil.example" })), false);
-  assert.equal(crossSite(req("https://evil.example", "arshia.rrast.ir", { "x-forwarded-host": "evil.example" })), false);
-  assert.equal(crossSite(req("https://evil.example", "arshia.rrast.ir", { "sec-fetch-site": "same-origin" })), false);
-  assert.equal(crossSite({ url: "https://arshia.rrast.ir/", headers: new Headers() }), false);
+  assert.equal(crossSite(req("https://evil.example", "dev.rrast.ir", { "x-forwarded-host": "evil.example" })), false);
+  assert.equal(crossSite(req("https://evil.example", "dev.rrast.ir", { "sec-fetch-site": "same-origin" })), false);
+  assert.equal(crossSite({ url: "https://dev.rrast.ir/", headers: new Headers() }), false);
 });

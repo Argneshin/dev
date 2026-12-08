@@ -10,7 +10,7 @@ This document records what the site actually ships for search engines and answer
 |---|---|
 | Display name | عرشیا محبی (DevParsi) |
 | English | Arshia Mohebi (DevParsi) |
-| Canonical origin | `https://arshia.rrast.ir` |
+| Canonical origin | `https://dev.rrast.ir` |
 | Person | Arshia Mohebi, Go developer in the Argneshin team |
 | Working name | DevParsi |
 | Languages | Persian (`fa-IR`, default, RTL) and English (`en`, LTR) |
@@ -114,11 +114,11 @@ The public agent surface (agent card, OpenAPI, API catalog, skills index, `llms.
 ```bash
 npm run check
 # with a local Worker running:
-curl -sI https://arshia.rrast.ir/sitemap.xml
-curl -s  https://arshia.rrast.ir/robots.txt
-curl -s  https://arshia.rrast.ir/llms.txt
-curl -s  https://arshia.rrast.ir/keywords.txt | head
-curl -s  https://arshia.rrast.ir/entities.md | head
+curl -sI https://dev.rrast.ir/sitemap.xml
+curl -s  https://dev.rrast.ir/robots.txt
+curl -s  https://dev.rrast.ir/llms.txt
+curl -s  https://dev.rrast.ir/keywords.txt | head
+curl -s  https://dev.rrast.ir/entities.md | head
 ```
 
 For the live status of submissions, open `/admin?tab=backup` and read the IndexNow box: it shows the time, the URL count, the failure count and the real response code from each endpoint.

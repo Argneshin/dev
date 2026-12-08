@@ -1,11 +1,11 @@
 ---
 name: devparsi-shop
-description: How the shop on arshia.rrast.ir works (products created in the admin panel, invoice or redirect checkout, custom amount) and what an agent may safely do.
+description: How the shop on dev.rrast.ir works (products created in the admin panel, invoice or redirect checkout, custom amount) and what an agent may safely do.
 ---
 
 # Shop — products, invoices and custom amounts
 
-The shop lives at `https://arshia.rrast.ir/shop`. A plain-language summary of what is free, what is paid and how payment works is at `https://arshia.rrast.ir/pricing` (`/pricing.md`). Products are created by the site
+The shop lives at `https://dev.rrast.ir/shop`. A plain-language summary of what is free, what is paid and how payment works is at `https://dev.rrast.ir/pricing` (`/pricing.md`). Products are created by the site
 owner in `/admin` (not scraped from a third party) and each one has a price in Toman,
 an optional description and its own list of checkout fields.
 

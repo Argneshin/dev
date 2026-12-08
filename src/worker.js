@@ -26,6 +26,7 @@ import {
 } from "./orders.js";
 import { isSecretKey, buildBackupDoc, validateBackupDoc, isFullBackup } from "./backup.js";
 import { parseCheckTarget, answersAllowed, ipAllowed, crossSite } from "./net.js";
+import { legacyRedirectTarget, primaryHost, FALLBACK_ORIGIN } from "./domain.js";
 import { restoreListDiff, restorePlanCounts } from "./restore.js";
 import { COMMIT, BUILD_TIME } from "./version.js";
 import { readDaramet, mergeDaramet } from "./daramet.js";
@@ -117,6 +118,9 @@ for (const l of EXTRA_LINKS) delete ALIASES[l.id];
 // ── SEO / GEO: canonical address, titles, keywords, structured data, /llms.txt ──
 var SEO = SITE.seo || {};
 var SEO_SITE = /^https?:\/\/[^\s]+$/i.test(String(SEO.siteUrl || "").trim()) ? String(SEO.siteUrl).trim().replace(/\/+$/, "") : "";
+// The host the site says it lives on (no scheme), used by the text and the
+// agent identifiers below so they follow seo.siteUrl instead of a second copy.
+var SEO_HOST = primaryHost(SEO_SITE);
 // IndexNow key (public by design: it is served at /<key>.txt so an engine can
 // check that the sender owns the host). Empty means no submissions.
 var INDEXNOW_KEY = /^[A-Za-z0-9-]{8,128}$/.test(String(SEO.indexNowKey || "")) ? String(SEO.indexNowKey) : "";
@@ -174,6 +178,13 @@ var worker_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    // Old primary host: a permanent move to the canonical origin, preserving the
+    // path and query. Only navigations are redirected; a POST is answered here so
+    // a webhook still configured against the old host keeps working. Hosts that
+    // must never be redirected (the canonical host, workers.dev, loopback) are
+    // filtered by legacyRedirectTarget.
+    const moved = legacyRedirectTarget(url, request.method, SEO_SITE);
+    if (moved) return new Response(null, { status: 301, headers: { location: moved, "cache-control": "public, max-age=3600" } });
     if (path.indexOf("/api/") === 0 && path !== "/api/telegram-webhook" && path !== "/api/nowpayments-ipn") {
       if (await overLimit(request, env, "api", 90, 6e4)) return tooMany();
     }
@@ -6250,7 +6261,7 @@ async function ipnAdminBoxes(env, lang, L) {
   }).join("");
   const ipnBox = '<div class="adm-box"><h2>' + escHtml(L("آخرین ورودی‌های NOWPayments", "Recent NOWPayments IPN events")) + "</h2>" +
     '<p class="hint">' + escHtml(L("هر پیام ورودی، حتی ردشده، همین‌جا ثبت می‌شود تا بدون سرزدن به لاگ Cloudflare دیده شود. زمان‌ها UTC و فقط ۵۰ مورد آخر نگه داشته می‌شود.", "Every inbound event, including a rejected one, is recorded here so it is visible without the Cloudflare logs. Times are UTC and only the last 50 are kept.")) + "</p>" +
-    '<p class="adm-note">' + escHtml(L("آدرس IPN: ", "IPN URL: ")) + '<code dir="ltr">' + escHtml((SEO_SITE || "https://arshia.rrast.ir") + "/api/nowpayments-ipn") + "</code></p>" +
+    '<p class="adm-note">' + escHtml(L("آدرس IPN: ", "IPN URL: ")) + '<code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/api/nowpayments-ipn") + "</code></p>" +
     chips +
     (rows
       ? '<ul class="adm-list">' + rows + "</ul>"
@@ -6449,7 +6460,7 @@ async function handleAdminContent(request, env) {
       '<form method="post" action="/api/content" class="adm-form"><input type="hidden" name="action" value="noapay.save"><input type="hidden" name="tab" value="payments"><input type="hidden" name="lang" value="' + escHtml(lang) + '">' +
       admInput("npApiKey", L("کلید API", "API key"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.apiKey ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
       admInput("npWebhookSecret", L("کلید امضای وب‌هوک", "Webhook signing secret"), "", ' type="password" autocomplete="new-password" placeholder="' + escHtml(cfg.webhookSecret ? L("ذخیره شده — برای تغییر مقدار تازه بگذارید", "Saved — type a new one to replace") : L("تنظیم نشده", "Not set")) + '"') +
-      '<p class="adm-note">' + escHtml(L("آدرس وب‌هوک:", "Webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || "https://" + "arshia.rrast.ir") + "/noapay/webhook") + "</code></p>" +
+      '<p class="adm-note">' + escHtml(L("آدرس وب‌هوک:", "Webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></p>" +
       '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ تنظیمات پرداخت", "Save payment settings")) + "</button></p></form></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("سفارش‌ها", "Orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.map((o) => '<div class="adm-item"><div class="grow"><b dir="auto">' + escHtml(o.product_name || o.desc || o.key) + '</b><span class="sub">' + escHtml(o.kind === "shop" ? L("فروشگاه", "shop") : L("پرداخت دلخواه", "custom")) + " · " + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops">' + admStatusBadge(o.status, lang) + (o.invoice_token ? ' <a class="adm-btn ghost" href="https://noapay.org/invoice/' + escHtml(o.invoice_token) + '" target="_blank" rel="noopener">' + escHtml(L("فاکتور", "Invoice")) + "</a>" : "") + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
     panel += await ipnAdminBoxes(env, lang, L);
@@ -6487,7 +6498,7 @@ async function handleAdminContent(request, env) {
       "<li>" + escHtml(L("پرداخت دلخواه: دکمهٔ گوشهٔ صفحهٔ فروشگاه فقط وقتی فعال باشد نمایش داده می‌شود و با کلیک باز می‌شود.", "Custom payment: the corner button on /shop appears only when enabled and opens on click.")) + "</li>" +
       "<li>" + escHtml(L("حمایت: عدد پیشرفت کاملاً خودکار از دارمت خوانده می‌شود و ورودی دستی ندارد.", "Support: the progress number is read from Daramet automatically and has no manual input.")) + "</li>" +
       "<li>" + escHtml(L("پس از هر ذخیرهٔ پروژه یا نوشته، نتیجهٔ ارسال IndexNow به Bing و Yandex بالای همین صفحه نشان داده می‌شود.", "After each project or post save, the IndexNow result for Bing and Yandex is shown at the top of this page.")) + "</li>" +
-      "<li>" + escHtml(L("آدرس وب‌هوک NoaPay:", "NoaPay webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || "https://arshia.rrast.ir") + "/noapay/webhook") + "</code></li>" +
+      "<li>" + escHtml(L("آدرس وب‌هوک NoaPay:", "NoaPay webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></li>" +
       "<li>" + escHtml(L("این پنل با رمز STATS_PASSWORD محافظت می‌شود و در robots.txt بسته است.", "This panel is protected by STATS_PASSWORD and blocked in robots.txt.")) + "</li></ul></div>";
   }
   const html = "<!DOCTYPE html><html lang=\"" + escHtml(lang) + "\" dir=\"" + (lang === "fa" ? "rtl" : "ltr") + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
@@ -6985,7 +6996,7 @@ function devCopy(lang) {
   const S = (a, b) => (fa ? a : b);
   return {
     title: S("درگاه توسعه‌دهنده — عرشیا محبی (DevParsi)", "Developer portal — Arshia Mohebi (DevParsi)"),
-    desc: S("APIهای عمومی arshia.rrast.ir: MCP، NLWeb /ask، OpenAPI، سندباکس. بدون کلید و بدون ثبت‌نام.", "Public APIs of arshia.rrast.ir: MCP, NLWeb /ask, OpenAPI and a sandbox. No key, no signup."),
+    desc: S("APIهای عمومی " + SEO_HOST + ": MCP، NLWeb /ask، OpenAPI، سندباکس. بدون کلید و بدون ثبت‌نام.", "Public APIs of " + SEO_HOST + ": MCP, NLWeb /ask, OpenAPI and a sandbox. No key, no signup."),
     glanceHeading: S("یک نگاه", "At a glance"),
     glance: S("همهٔ مسیرهای زیر عمومی و فقط‌خواندنی‌اند (جز ثبت یادگاری). نه کلید API می‌خواهند، نه ثبت‌نام، نه پرداخت. سایت روی Cloudflare Workers اجرا می‌شود و پاسخ‌ها JSON استاندارد دارند.", "Every route below is public and read-only (except posting a guestbook message). No API key, no signup and no payment. The site runs on Cloudflare Workers and answers with standard JSON."),
     routeHeads: [S("روش", "Method"), S("مسیر", "Path"), S("کار", "Purpose")],
@@ -7089,7 +7100,7 @@ function handleDevMarkdown(url) {
 function handleAuthMd(url) {
   const base = seoBase(url);
   const out = [
-    "# auth.md — how agents authenticate with arshia.rrast.ir", "",
+    "# auth.md — how agents authenticate with " + SEO_HOST, "",
     "This site publishes a public, read-only API and a deliberately small write surface. There is no account to register and no credential to obtain for the endpoints in `" + base + "/openapi.json`; a request without any header succeeds. This file exists so an agent can confirm that before trying an OAuth flow. The WorkOS auth.md conventions are used for the headings only: the site runs no `agent_auth` `identity_endpoint`, issues no `identity_assertion`, has no `service_auth` and no `id-jag` token exchange.", "",
     "## Discover", "",
     "- API catalog (RFC 9727): `" + base + "/.well-known/api-catalog`",
@@ -7156,7 +7167,7 @@ function openapiDoc(base) {
     info: {
       title: "DevParsi — Arshia Mohebi public API",
       version: "1.0.0",
-      summary: "Read-only public API, MCP server and NLWeb /ask endpoint of arshia.rrast.ir.",
+      summary: "Read-only public API, MCP server and NLWeb /ask endpoint of " + SEO_HOST + ".",
       description: "Public, read-only endpoints plus guestbook posting. No authentication, no API key, no signup. Admin routes and payment processing are deliberately not part of this API.\n\nVersioning: this is API version 1. Every response carries `x-api-version: 1`; send `x-api-version: 1` to pin it. Additive changes ship without a new version, and a breaking change gets a new path prefix with both served for at least 90 days. Deprecation policy: a deprecated response carries a `Deprecation` header with the date and a `Sunset` header with the last supported date, both announced at least 90 days ahead in `/developers.md`.\n\nRate limits: every response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and `RateLimit-Policy`; a `429` also carries `Retry-After`. Limits are per IP: 30/min on `/ask`, 60/min on the sandbox, 90/min on the rest of `/api/`.",
       termsOfService: base + "/privacy",
       contact: { name: "Arshia Mohebi (DevParsi)", url: base + "/contact" },
@@ -7282,7 +7293,7 @@ function handleApiCatalog(url) {
 }
 var AGENT_SKILLS = [
   { name: "devparsi-site-guide", path: "/skills/devparsi-site-guide.md", text: SKILL_SITE_GUIDE, description: "Read-only facts about Arshia Mohebi (DevParsi): who he is, official links, contact channels and where the machine-readable files live. Use the MCP tools at /mcp or /index.md." },
-  { name: "devparsi-shop", path: "/skills/devparsi-shop.md", text: SKILL_SHOP, description: "How the shop on arshia.rrast.ir works: products from the admin panel, invoice or redirect checkout, custom amount, and what an agent may safely do. No public payment API." }
+  { name: "devparsi-shop", path: "/skills/devparsi-shop.md", text: SKILL_SHOP, description: "How the shop on " + SEO_HOST + " works: products from the admin panel, invoice or redirect checkout, custom amount, and what an agent may safely do. No public payment API." }
 ];
 // The digest is taken from the same committed text the asset serves, so it can
 // never drift from the published file.
@@ -7528,7 +7539,7 @@ function handleSectionLlms(url, slug) {
 function agentCatalogEntries(base) {
   return [
       {
-        identifier: "urn:air:arshia.rrast.ir:site:devparsi",
+        identifier: "urn:air:" + SEO_HOST + ":site:devparsi",
         displayName: "DevParsi — Arshia Mohebi",
         type: "text/html",
         url: base + "/",
@@ -7538,22 +7549,22 @@ function agentCatalogEntries(base) {
         trustManifest: { identity: base }
       },
       {
-        identifier: "urn:air:arshia.rrast.ir:docs:index",
+        identifier: "urn:air:" + SEO_HOST + ":docs:index",
         displayName: "DevParsi site in markdown",
         type: "text/markdown",
         url: base + "/index.md",
         description: "The whole site as one markdown file: about, links, contact page and machine-readable file list.",
-        representativeQueries: ["read arshia.rrast.ir as markdown", "DevParsi site summary for an agent"],
+        representativeQueries: ["read " + SEO_HOST + " as markdown", "DevParsi site summary for an agent"],
         trustManifest: { identity: base }
       },
       {
-        identifier: "urn:air:arshia.rrast.ir:mcp:site",
+        identifier: "urn:air:" + SEO_HOST + ":mcp:site",
         displayName: "DevParsi MCP server",
         type: "application/mcp-server-card+json",
         url: base + "/mcp/server-card",
         description: "Read-only MCP server (Streamable HTTP at /mcp) with tools for the profile, official links, contact channels and the site's markdown sections.",
         capabilities: ["tools"],
-        representativeQueries: ["mcp server for arshia.rrast.ir", "agent tools for the DevParsi site"],
+        representativeQueries: ["mcp server for " + SEO_HOST + "", "agent tools for the DevParsi site"],
         trustManifest: { identity: base }
       }
   ];
@@ -7574,7 +7585,7 @@ function handleArd(url) {
 // show; nothing here writes, and there is no session to keep.
 var MCP_PROTOCOL = "2025-06-18";
 var MCP_SERVER = { name: "devparsi-site", title: "DevParsi — Arshia Mohebi", version: "1.0.0" };
-var MCP_INSTRUCTIONS = "Read-only facts from arshia.rrast.ir, the personal site of Arshia Mohebi (DevParsi), a Go developer in the Argneshin team. " +
+var MCP_INSTRUCTIONS = "Read-only facts from " + SEO_HOST + ", the personal site of Arshia Mohebi (DevParsi), a Go developer in the Argneshin team. " +
   "get_profile says who he is and what he works with, list_links and get_link give his official links, get_contact gives his Telegram, Instagram and contact page, " +
   "and get_sections points at the about, contact and privacy pages, each also served as markdown. " +
   "Nothing here changes state, no address, phone number or price is published, and the server speaks only for Arshia Mohebi.";
@@ -7895,7 +7906,7 @@ function handleMcpServerCard(url) {
   const card = {
     name: MCP_SERVER.name,
     title: MCP_SERVER.title,
-    description: "Read-only MCP server for arshia.rrast.ir: profile, links, contact channels and the site's markdown sections.",
+    description: "Read-only MCP server for " + SEO_HOST + ": profile, links, contact channels and the site's markdown sections.",
     version: MCP_SERVER.version,
     protocolVersion: MCP_PROTOCOL,
     transport: { type: "streamable-http", url: base + "/mcp", protocolVersion: MCP_PROTOCOL },

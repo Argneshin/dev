@@ -12,7 +12,7 @@ the local build scripts. No production traffic was changed.
 | SSRF / DNS rebinding | `handleCheckHost` | `src/net.js`: IPv4/IPv6 private + ULA + link-local + NAT64 + mapped; credentials and non-80/443 ports refused; DoH A+AAAA with "all answers must be public"; redirects followed manually (max 3) and re-validated per hop | `tests/net.test.mjs` + 7 integration refusals |
 | Telegram webhook removal | `handleTelegramSetup` | POST only, same-origin, `confirm=1`, `drop_pending_updates: false` on set and delete | reviewed |
 | Notify side effect on GET | router | `POST` only (405 on GET) | integration check |
-| CSRF on state-changing POST | `crossSite` | Origin check against `https://arshia.rrast.ir` (and loopback in dev) | integration check: evil origin 403, trusted origin 303 |
+| CSRF on state-changing POST | `crossSite` | Origin check against the request's own host, i.e. `https://dev.rrast.ir` in production (and loopback in dev) | integration check: evil origin 403, trusted origin 303 |
 | Basic-auth password guessing | router | `admin` bucket (40/min) separate from the public bucket | integration check: 18/45 → 429 |
 | Webhook replay | webhook | per-delivery key `noapay:delivery:<id>` with 7-day TTL | integration check (duplicate → `duplicate`) |
 | Webhook amount tampering | webhook | token match + amount within 0.5 Toman + currency group + terminal `paid` | integration checks |

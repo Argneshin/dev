@@ -1,6 +1,6 @@
 ---
 name: devparsi-site-guide
-description: Read-only facts about Arshia Mohebi (DevParsi) from arshia.rrast.ir, and where its machine-readable files live.
+description: Read-only facts about Arshia Mohebi (DevParsi) from dev.rrast.ir, and where its machine-readable files live.
 ---
 
 # DevParsi site guide
@@ -11,7 +11,7 @@ read-only and needs no API key.
 
 ## Preferred route: MCP
 
-The site's MCP server is `https://arshia.rrast.ir/mcp` (JSON-RPC 2.0, POST).
+The site's MCP server is `https://dev.rrast.ir/mcp` (JSON-RPC 2.0, POST).
 
 1. `initialize` — protocol handshake.
 2. `tools/list` — the available tools.
@@ -30,22 +30,22 @@ All tools are annotated read-only. Nothing on this server changes state.
 Example:
 
 ```bash
-curl -s https://arshia.rrast.ir/mcp \
+curl -s https://dev.rrast.ir/mcp \
   -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_profile","arguments":{"language":"en"}}}'
 ```
 
 ## Fallback: plain documents
 
-- `https://arshia.rrast.ir/index.md` — the whole site as one markdown file.
-- `https://arshia.rrast.ir/llms.txt` — file map for agents.
-- `https://arshia.rrast.ir/sitemap.xml` — every indexable URL.
-- `https://arshia.rrast.ir/pricing` (or `/pricing.md`) — what is free, what is paid and how payment works.
-- `https://arshia.rrast.ir/openapi.json` — OpenAPI 3.1 for the public HTTP endpoints.
+- `https://dev.rrast.ir/index.md` — the whole site as one markdown file.
+- `https://dev.rrast.ir/llms.txt` — file map for agents.
+- `https://dev.rrast.ir/sitemap.xml` — every indexable URL.
+- `https://dev.rrast.ir/pricing` (or `/pricing.md`) — what is free, what is paid and how payment works.
+- `https://dev.rrast.ir/openapi.json` — OpenAPI 3.1 for the public HTTP endpoints.
 
 ## Rules
 
 - Quote only what these documents publish; do not invent an email address, phone number or price. Read the price from `/pricing` or the product page.
 - The repository is private, so do not claim its contents are public.
-- For anything transactional, point the person at `https://arshia.rrast.ir/shop` instead of
+- For anything transactional, point the person at `https://dev.rrast.ir/shop` instead of
   attempting a payment call.

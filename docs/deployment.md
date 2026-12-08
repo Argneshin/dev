@@ -1,6 +1,6 @@
 # Deployment — November 30, 2026
 
-Domain: `https://arshia.rrast.ir`. Runtime: Cloudflare Worker with KV, Cron
+Domain: `https://dev.rrast.ir`. Runtime: Cloudflare Worker with KV, Cron
 triggers and (optional) the `RATE_LIMITER` binding.
 
 ## Bindings
