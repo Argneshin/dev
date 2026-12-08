@@ -63,7 +63,9 @@ jobs:
         run: |
           rm -rf .wrangler/state
           npm run test:seed
-          printf 'STATS_PASSWORD=local-test-password-123\nINDEXNOW_DISABLED=1\nNOWPAYMENTS_IPN_SECRET=test-ipn-secret\n' > .dev.vars
+          # USD_TO_TOMAN is required: without it the IPN endpoint verifies the
+          # signature but cannot credit anything, so the payment suite fails.
+          printf 'STATS_PASSWORD=local-test-password-123\nINDEXNOW_DISABLED=1\nNOWPAYMENTS_IPN_SECRET=test-ipn-secret\nUSD_TO_TOMAN=100000\n' > .dev.vars
           nohup npx wrangler dev --port 3001 --ip 127.0.0.1 --persist-to .wrangler/state > /tmp/dev.log 2>&1 &
           for i in $(seq 1 60); do
             sleep 1
