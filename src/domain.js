@@ -51,6 +51,41 @@ export function legacyRedirectTarget(input, method, primaryOrigin) {
   return origin + url.pathname + url.search;
 }
 
+// Returns the `https://` target for a plaintext request, or "" when the request
+// must be served as it is: it is already secure, or it is a loopback/local test
+// host that has no certificate. HSTS only protects a visitor after a first
+// secure visit, so the upgrade has to happen here as well.
+export function httpsUpgradeTarget(input) {
+  let url;
+  try {
+    url = input instanceof URL ? input : new URL(String(input));
+  } catch (e) {
+    return "";
+  }
+  if (url.protocol !== "http:") return "";
+  const host = bareHost(url.hostname);
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".test")
+  ) {
+    return "";
+  }
+  return "https://" + url.host + url.pathname + url.search;
+}
+
+// 308 keeps the method and the body of a non-GET request that arrived in
+// plaintext (a provider callback must not be turned into a GET).
+export function httpsUpgradeStatus(method) {
+  const m = String(method || "GET").toUpperCase();
+  return m === "GET" || m === "HEAD" ? 301 : 308;
+}
+
 // The host the site says it lives on, without the scheme. Used in the text and
 // identifiers that describe the site itself, so they follow seo.siteUrl.
 export function primaryHost(primaryOrigin) {

@@ -26,7 +26,7 @@ import {
 } from "./orders.js";
 import { isSecretKey, buildBackupDoc, validateBackupDoc, isFullBackup } from "./backup.js";
 import { parseCheckTarget, answersAllowed, ipAllowed, crossSite } from "./net.js";
-import { legacyRedirectTarget, primaryHost, FALLBACK_ORIGIN } from "./domain.js";
+import { legacyRedirectTarget, httpsUpgradeTarget, httpsUpgradeStatus, primaryHost, FALLBACK_ORIGIN } from "./domain.js";
 import { restoreListDiff, restorePlanCounts } from "./restore.js";
 import { COMMIT, BUILD_TIME } from "./version.js";
 import { readDaramet, mergeDaramet } from "./daramet.js";
@@ -178,6 +178,12 @@ var worker_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    // Plaintext first: HSTS only upgrades a visitor who already had one secure
+    // response, so an http:// request is moved to https:// before anything else
+    // runs. Loopback and local test hosts are served as they are
+    // (httpsUpgradeTarget filters them), which is what wrangler dev needs.
+    const upgraded = httpsUpgradeTarget(url);
+    if (upgraded) return new Response(null, { status: httpsUpgradeStatus(request.method), headers: { location: upgraded, "cache-control": "public, max-age=3600" } });
     // Old primary host: a permanent move to the canonical origin, preserving the
     // path and query. Only navigations are redirected; a POST is answered here so
     // a webhook still configured against the old host keeps working. Hosts that

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LEGACY_HOSTS, FALLBACK_ORIGIN, legacyRedirectTarget, primaryHost } from "../src/domain.js";
+import { LEGACY_HOSTS, FALLBACK_ORIGIN, legacyRedirectTarget, httpsUpgradeTarget, httpsUpgradeStatus, primaryHost } from "../src/domain.js";
 
 const NEW = "https://dev.rrast.ir";
 
@@ -66,4 +66,26 @@ test("the advertised host follows the configured origin", () => {
   assert.equal(primaryHost(NEW + "/"), "dev.rrast.ir");
   assert.equal(primaryHost(""), "dev.rrast.ir");
   assert.equal(primaryHost("https://staging.example"), "staging.example");
+});
+
+test("a plaintext request is upgraded to https with its path and query", () => {
+  assert.equal(httpsUpgradeTarget(new URL("http://dev.rrast.ir/")), "https://dev.rrast.ir/");
+  assert.equal(httpsUpgradeTarget(new URL("http://dev.rrast.ir/blog?x=1")), "https://dev.rrast.ir/blog?x=1");
+  // the old host is upgraded first and then moved by legacyRedirectTarget
+  assert.equal(httpsUpgradeTarget(new URL("http://arshia.rrast.ir/shop")), "https://arshia.rrast.ir/shop");
+});
+
+test("a secure request and a local test host are served as they are", () => {
+  assert.equal(httpsUpgradeTarget(new URL("https://dev.rrast.ir/")), "");
+  for (const host of ["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "app.localhost", "devparsi.local", "x.test"]) {
+    assert.equal(httpsUpgradeTarget(new URL("http://" + host + ":8787/healthz")), "", host);
+  }
+  assert.equal(httpsUpgradeTarget("not a url"), "");
+});
+
+test("the upgrade keeps a POST a POST and a navigation a 301", () => {
+  assert.equal(httpsUpgradeStatus("GET"), 301);
+  assert.equal(httpsUpgradeStatus("head"), 301);
+  assert.equal(httpsUpgradeStatus("POST"), 308);
+  assert.equal(httpsUpgradeStatus("PUT"), 308);
 });

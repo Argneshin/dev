@@ -36,6 +36,23 @@ the local build scripts. No production traffic was changed.
 | CSP allows `unsafe-inline` (none) | RESOLVED | Both `script-src` and `style-src` now use a per-request nonce and contain no `'unsafe-inline'`. Inline `style="…"` attributes were converted to classes/data attributes, and all `<style>` elements carry the nonce. Cloudflare Web Analytics beacon loads under the new CSP (verified: `static.cloudflareinsights.com/beacon.min.js` → 200, no console violation). |
 | Real production verification | BLOCKED | No credentials in this environment. |
 
+## 2026-12-08 production pass
+
+Checked against the live Worker, not only the source.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Plaintext HTTP | **FIXED** — `http://dev.rrast.ir/` answered `200` with the whole page over plaintext; HSTS only upgrades a visitor after one secure visit. The Worker now answers `301` (`308` for a method-bearing request) to the same URL on `https://`. Loopback/local test hosts are exempt so `wrangler dev` still serves plain HTTP. | `src/domain.js` (`httpsUpgradeTarget`, `httpsUpgradeStatus`), `tests/domain.test.mjs`, live re-check |
+| Response headers | PASS — `content-security-policy` with a per-request nonce and no `unsafe-inline`, `strict-transport-security: max-age=31536000`, `x-content-type-options: nosniff`, `x-frame-options: SAMEORIGIN`, `permissions-policy`, `referrer-policy: strict-origin-when-cross-origin` | live `curl -I https://dev.rrast.ir/` |
+| Admin boundary | PASS — `/admin`, `/admin?tab=payments` and `/stats` answer `401` with `cache-control: no-store` and `WWW-Authenticate` for anonymous requests | live |
+| Payment endpoint surface | PASS — `GET /api/nowpayments-ipn` → `405` + `allow: POST`; `POST` → `503 not configured` while `NOWPAYMENTS_IPN_SECRET` is unset; `POST /noapay/webhook` → `401` for an unsigned body | live |
+| Shared rate limiting | PASS (sensitive buckets) — `admin`, `hook`, `ipn`, `mcp`, `gb`, `sn*`, `net` go through `edgeLimit` on the `LOCK_DO` durable counters, so the budget is shared across isolates, not per instance. The public `api`/`count`/`static` buckets stay in-memory per isolate; `RATE_LIMITER` is not bound in production. | `DO_RATE_BUCKETS` in `src/worker.js`, integration check (18/45 → 429) |
+| Accessibility (WCAG 2.2 A/AA) | PASS on the audited pages — axe-core reports **0 violations** on `/`, `/?lang=en` and `/shop` (29/29/17 rules passing); skip link present, focus outline visible | cloud browser + axe-core 4.x |
+| Dependency audit | PASS — `npm audit` reports 0 vulnerabilities after the dev-toolchain lockfile update | `npm audit` |
+| Secrets | `STATS_PASSWORD` present on the `dev` Worker; `NOWPAYMENTS_IPN_SECRET`, `USD_TO_TOMAN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` absent. Absence fails safe (`503`/skipped notifications), never a fake success. | Workers API bindings + `wrangler secret list` |
+
+Residual risk: the public `api` bucket is per isolate, so a distributed flood can exceed it by the number of isolates. An account-level Cloudflare rate-limit rule (or binding `RATE_LIMITER`) remains the owner-side hardening step.
+
 ## Security headers observed (local)
 
 `X-Content-Type-Options: nosniff`, no `X-Frame-Options` header (clickjacking is covered by CSP `frame-ancestors 'self'`), `Referrer-Policy:

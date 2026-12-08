@@ -23,6 +23,8 @@ A single Durable Object (`LOCK_DO`, class `LockDO`) is used as a cross-isolate l
 | `TELEGRAM_BOT_TOKEN` | Telegram setup, backup delivery, notify | Optional |
 | `TELEGRAM_CHAT_ID` | backup delivery | Optional |
 | `INDEXNOW_KEY` | IndexNow submission | Optional; `INDEXNOW_DISABLED=1` skips submission |
+| `NOWPAYMENTS_IPN_SECRET` | `/api/nowpayments-ipn` | HMAC-SHA512 key for the IPN signature. Unset → the endpoint answers `503 not configured` and records the attempt in the IPN history instead of accepting anything. |
+| `USD_TO_TOMAN` | crypto donations → Toman | Exchange rate used to credit the support ledger. Unset → signatures verify but nothing is credited. Must be a positive number. |
 
 `wrangler secret put <NAME>` or the dashboard; never commit `.dev.vars`.
 
