@@ -108,5 +108,4 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --no-audit --no-fund
-      # Reported, not fatal: the only direct dependency is the deploy tool.
-      - run: npm audit --omit=dev || true
+      - run: npm audit --omit=dev
