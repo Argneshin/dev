@@ -3770,8 +3770,9 @@ async function getDonate(env, ctx, debug, ttl) {
     }
   }
   const prev = cached && typeof cached === "object" ? cached : {};
+  const adminGoal = await getDonateGoal(env);
   // Keep the last valid reading when Daramet fails; never invent a total.
-  const data = mergeDaramet(dm, prev, { fallbackGoal: DONATE.goal, fallbackTitle: DONATE_TITLE, link: DM_LINK || DONATE_URL });
+  const data = mergeDaramet(dm, prev, { adminGoal, fallbackGoal: DONATE.goal, fallbackTitle: DONATE_TITLE, link: DM_LINK || DONATE_URL });
   if (env && env.STATS_KV && dm) {
     const put = env.STATS_KV.put("daramet:last:v1", JSON.stringify({ total: data.current, goal: data.goal, count: data.count, title: data.title, dm: data.dm, saved: new Date().toISOString() })).catch(() => {
     });
@@ -4442,6 +4443,23 @@ function renderProseMarkdown(slug, base, lang) {
 // the feed at the same time.
 var CONTENT_KEY = "content:v1";
 var AD_KEY = "ad:v1";
+var DONATE_GOAL_KEY = "donate:goal:v1";
+async function getDonateGoal(env) {
+  if (!env || !env.STATS_KV) return 0;
+  try {
+    const raw = await env.STATS_KV.get(DONATE_GOAL_KEY, "json");
+    const n = Math.trunc(Number(raw && (raw.goal != null ? raw.goal : raw)));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+async function saveDonateGoal(env, n) {
+  if (!env || !env.STATS_KV) throw new Error("KV not configured");
+  const v = Math.trunc(Number(n));
+  const goal = Number.isFinite(v) && v > 0 ? v : 0;
+  await env.STATS_KV.put(DONATE_GOAL_KEY, JSON.stringify({ goal }));
+}
 function normAd(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
   const fa = String((c.text && c.text.fa) || "").trim().slice(0, 200);
@@ -6324,13 +6342,17 @@ async function handleAdminContent(request, env) {
       '<div class="adm-card"><b>' + todayViews + "</b><span>" + escHtml(L("بازدید امروز", "views today")) + "</span></div>" +
       "</div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("حمایت از دارمت", "Daramet support")) + "</h2>" +
-      '<p class="hint">' + escHtml(L("این عدد کاملاً خودکار از دارمت خوانده می‌شود؛ هیچ ورودی دستی ندارد و به این پنل وابسته نیست.", "This number is read from Daramet automatically. It has no manual entry and does not depend on this panel.")) + "</p>" +
+      '<p class="hint">' + escHtml(L("مبلغ جمع‌آوری‌شده و تعداد حمایت‌ها کاملاً خودکار از دارمت خوانده می‌شوند. هدف ابتدا از دارمت گرفته می‌شود؛ در غیر این صورت از هدف تعیین‌شده در پنل یا تنظیمات سایت استفاده می‌شود.", "Raised amount and donation count are read from Daramet automatically. The goal is taken from Daramet first; otherwise the goal set in this panel or site config is used.")) + "</p>" +
       (dm ? '<p class="m-0-0-4"><b>' + escHtml(dm.title || DONATE_TITLE) + "</b></p>" +
         '<div class="donate-track"><span class="donate-fill" data-w="' + pct + '%"></span></div><style nonce="{{CSP_NONCE}}">.donate-fill[data-w="' + pct + '%"]{width:' + pct + '%}</style>' +
         '<p class="adm-note ta-start" dir="ltr">' + pct + "% · " + escHtml(shopPriceLabel(current)) + " / " + escHtml(shopPriceLabel(goal)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(dm.count || 0)) + " " + escHtml(L("حمایت", "donations")) + "</p>" +
         '<p class="adm-note"><a href="' + escHtml(dm.link || "https://daramet.com/DevParsi") + '" target="_blank" rel="noopener">daramet.com</a></p>'
         : '<p class="adm-note c-warn">' + escHtml(L("دارمت الان پاسخ نداد؛ آخرین مقدار ذخیره‌شده روی سایت نمایش داده می‌شود.", "Daramet did not answer; the last saved value is shown on the site.")) + "</p>") +
       "</div>";
+    panel += '<div class="adm-box"><h2>' + escHtml(L("هدف حمایت (fallback)", "Support goal (fallback)")) + '</h2><p class="hint">' + escHtml(L("اگر دارمت هدفی ندهد، این عدد استفاده می‌شود. ۰ یعنی از تنظیمات سایت استفاده شود.", "Used only when Daramet does not provide a goal. 0 means use the site config goal.")) + "</p>" +
+      '<form method="post" action="/api/content" class="adm-form"><input type="hidden" name="action" value="donate.goal.save"><input type="hidden" name="tab" value="overview"><input type="hidden" name="lang" value="' + escHtml(lang) + '">' +
+      admInput("donateGoal", L("مبلغ هدف (تومان)", "Goal amount (Toman)"), String(await getDonateGoal(env))) +
+      '<p class="mt-7"><button type="submit">' + escHtml(L("ذخیرهٔ هدف", "Save goal")) + "</button></p></form></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("میان‌برهای سایت", "Site shortcuts")) + "</h2><p class=\"adm-note adm-shortcuts\">" +
       ['/', '/shop', '/projects', '/blog', '/entities', '/stats'].map((u) => '<a href="' + u + '" target="_blank" rel="noopener" class="fw7-link">' + u + "</a>").join("") + "</p></div>";
     panel += '<div class="adm-box"><h2>' + escHtml(L("آخرین سفارش‌ها", "Latest orders")) + "</h2>" + (orderList.length ? '<div class="adm-list">' + orderList.slice(0, 5).map((o) => '<div class="adm-item"><div class="grow"><b>' + escHtml(o.product_name || o.desc || o.kind || o.ref) + '</b><span class="sub">' + escHtml(shopPriceLabel(o.total_toman || o.amount || 0)) + " " + escHtml(L("تومان", "Toman")) + " · " + escHtml(String(o.created || o.updated || "").slice(0, 16).replace("T", " ")) + '</span></div><div class="ops">' + admStatusBadge(o.status, lang) + "</div></div>").join("") + "</div>" : '<p class="adm-note">' + escHtml(L("هنوز سفارشی ثبت نشده است.", "No order yet.")) + "</p>") + "</div>";
@@ -6460,7 +6482,7 @@ async function handleAdminContent(request, env) {
     panel += '<div class="adm-box adm-help"><h2>' + escHtml(L("راهنمای پنل", "Panel guide")) + "</h2><ul>" +
       "<li>" + escHtml(L("محصولات: نام، قیمت تومان و فیلدهای فرم خرید را اینجا بسازید. دو حالت تحویل: ساخت فاکتور یا هدایت به صفحهٔ پرداخت محصول.", "Products: set the name, Toman price and checkout fields. Two delivery modes: create an invoice here, or redirect to the product's payment page.")) + "</li>" +
       "<li>" + escHtml(L("پرداخت دلخواه: دکمهٔ گوشهٔ صفحهٔ فروشگاه فقط وقتی فعال باشد نمایش داده می‌شود و با کلیک باز می‌شود.", "Custom payment: the corner button on /shop appears only when enabled and opens on click.")) + "</li>" +
-      "<li>" + escHtml(L("حمایت: عدد پیشرفت کاملاً خودکار از دارمت خوانده می‌شود و ورودی دستی ندارد.", "Support: the progress number is read from Daramet automatically and has no manual input.")) + "</li>" +
+      "<li>" + escHtml(L("حمایت: عدد پیشرفت کاملاً خودکار از دارمت خوانده می‌شود؛ اگر دارمت هدفی ندهد، هدف تعیین‌شده در پنل (یا تنظیمات سایت) استفاده می‌شود.", "Support: the progress number is read from Daramet automatically; if Daramet provides no goal, the goal set in this panel (or site config) is used.")) + "</li>" +
       "<li>" + escHtml(L("پس از هر ذخیرهٔ پروژه یا نوشته، نتیجهٔ ارسال IndexNow به Bing و Yandex بالای همین صفحه نشان داده می‌شود.", "After each project or post save, the IndexNow result for Bing and Yandex is shown at the top of this page.")) + "</li>" +
       "<li>" + escHtml(L("آدرس وب‌هوک NoaPay:", "NoaPay webhook URL:")) + ' <code dir="ltr">' + escHtml((SEO_SITE || FALLBACK_ORIGIN) + "/noapay/webhook") + "</code></li>" +
       "<li>" + escHtml(L("این پنل با رمز STATS_PASSWORD محافظت می‌شود و در robots.txt بسته است.", "This panel is protected by STATS_PASSWORD and blocked in robots.txt.")) + "</li></ul></div>";
@@ -6707,6 +6729,12 @@ async function handleContentPost(request, env, ctx) {
       };
       await saveAd(env, ad);
       msg = "Ad saved.";
+    } else if (action === "donate.goal.save") {
+      const n = shopInt(get("donateGoal"), 0, 1e15);
+      await saveDonateGoal(env, n);
+      memoStore.delete("daramet");
+      donateMem = null;
+      msg = "Support goal saved.";
     } else if (action === "content.preview") {
       // Step one: validate the file and show exactly what would change. The
       // uploaded content waits in KV for 15 minutes; nothing public is touched.

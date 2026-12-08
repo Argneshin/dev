@@ -34,7 +34,7 @@ test("zero donations stay zero and never become a completed campaign", async () 
   assert.equal(data.current, 0);
   assert.equal(data.count, 0);
   assert.equal(data.percent, 0);
-  assert.equal(data.goal, 900000);
+  assert.equal(data.goal, 500000);
 });
 
 test("missing fields are read as zero instead of inventing numbers", async () => {
@@ -88,13 +88,13 @@ test("with no cache at all a failure is unavailable, not a zeroed or full bar", 
   assert.equal(data.last, null);
 });
 
-test("the site's configured goal wins over Daramet's and cached goals", async () => {
+test("Daramet's goal wins over the configured and cached goals", async () => {
   const dm = await readDaramet(mock({ totalAmountCount: "250000", totalDonateCount: "3" }, { campaign: [{ campaign_goal: "500000", title: "new goal" }] }), OPTS);
   const prev = { total: 100000, goal: 1000000, count: 1, saved: "2026-01-01T00:00:00.000Z" };
   const data = mergeDaramet(dm, prev, { fallbackGoal: 900000, fallbackTitle: "x", link: "" });
-  assert.equal(data.goal, 900000);
+  assert.equal(data.goal, 500000);
   assert.equal(data.current, 250000);
-  assert.equal(data.percent, Math.round(250000 / 900000 * 1000) / 10);
+  assert.equal(data.percent, Math.round(250000 / 500000 * 1000) / 10);
   assert.equal(data.stale, false);
 });
 

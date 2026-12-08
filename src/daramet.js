@@ -93,10 +93,18 @@ export function mergeDaramet(dm, prev, o) {
   const p = prev && typeof prev === "object" ? prev : {};
   const count = dm ? dm.count : int(p.count);
   const total = dm ? dm.total : int(p.total);
-  // The displayed goal is the site's configured goal (site.config donate.goal).
-  // Daramet only supplies the raised total; its campaign goal is never used.
-  const configuredGoal = int(o.fallbackGoal);
-  const goal = configuredGoal > 0 ? configuredGoal : (int(p.goal) || 0);
+  // The displayed goal comes straight from Daramet when it provides one.
+  // Otherwise fall back to an admin-set goal, then the site's configured goal
+  // (site.config donate.goal), then the last cached goal on a failed call.
+  const dmGoal = dm ? int(dm.goal) : 0;
+  const adminGoal = int(o && o.adminGoal);
+  const configuredGoal = int(o && o.fallbackGoal);
+  const cachedGoal = int(p.goal);
+  let goal = 0;
+  if (dmGoal > 0) goal = dmGoal;
+  else if (adminGoal > 0) goal = adminGoal;
+  else if (configuredGoal > 0) goal = configuredGoal;
+  else if (cachedGoal > 0) goal = cachedGoal;
   const percent = goal > 0 ? Math.max(0, Math.min(100, Math.round(total / goal * 1000) / 10)) : 0;
   return {
     title: (dm && dm.title) || p.title || o.fallbackTitle || "",
