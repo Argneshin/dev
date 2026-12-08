@@ -16,6 +16,13 @@ Everything in this folder documents the DevParsi site as it exists in this repos
 | [production-audit.md](production-audit.md) | Production audit findings, severity, fix, final status |
 | [production-test-report.md](production-test-report.md) | Test results, environment, evidence, BLOCKED items |
 | [security-audit.md](security-audit.md) | Security findings and fixes |
+| [audit-remediation-baseline.md](audit-remediation-baseline.md) | 2026-12 audit: architecture, boundaries, storage and integration inventory, protected fingerprints |
+| [security-hardening.md](security-hardening.md) | Threat model, limits, rate limiting layers, SSRF, secrets, remaining gaps |
+| [payment-integrity.md](payment-integrity.md) | NOWPayments IPN rules, NoaPay webhook, ledger, proven invariants |
+| [concurrency-and-locking.md](concurrency-and-locking.md) | Leases, fencing tokens, lock keys, guarantees and limits |
+| [storage-consistency.md](storage-consistency.md) | Which KV write is safe, what moved to Durable Object storage, bounds |
+| [production-readiness.md](production-readiness.md) | Measured evidence, prerequisites, scores, post-deploy checklist |
+| [remediation-report.md](remediation-report.md) | Findings, changes, test results, remaining work |
 | [payment-reliability.md](payment-reliability.md) | Order cycle, webhook, idempotency, retry, recovery |
 | [backup-restore.md](backup-restore.md) | Backup format, restore, rollback, recovery tests |
 | [deployment.md](deployment.md) | Bindings, secrets, migration, deploy, rollback |

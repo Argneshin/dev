@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Syntax, checker and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Syntax check every source file
+        run: |
+          for f in src/*.js public/*.js tests/*.mjs scripts/*.mjs site.config.js; do
+            node --check "$f"
+          done
+      - run: npm run check
+      - run: npm test
+
+  bundle:
+    name: Worker bundle validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Bundle the Worker and resolve Durable Object exports
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: The bundle must not contain a secret
+        run: |
+          if grep -rIl --exclude-dir=node_modules -E "NOWPAYMENTS_IPN_SECRET=[^ ]|TELEGRAM_BOT_TOKEN=[0-9]{6,}:" src public site.config.js; then
+            echo "a secret-looking value was found in tracked source"; exit 1
+          fi
+
+  integration:
+    name: Local integration suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Seed local KV and start the Worker
+        run: |
+          rm -rf .wrangler/state
+          npm run test:seed
+          printf 'STATS_PASSWORD=local-test-password-123\nINDEXNOW_DISABLED=1\nNOWPAYMENTS_IPN_SECRET=test-ipn-secret\n' > .dev.vars
+          nohup npx wrangler dev --port 3001 --ip 127.0.0.1 --persist-to .wrangler/state > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            sleep 1
+            if curl -fsS -o /dev/null http://127.0.0.1:3001/healthz; then exit 0; fi
+          done
+          echo "the local Worker did not start"; tail -50 /tmp/dev.log; exit 1
+      - run: npm run test:integration
+      - run: node tests/ipn.local.mjs
+      - name: Show the server log on failure
+        if: failure()
+        run: tail -100 /tmp/dev.log
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Reported, not fatal: the only direct dependency is the deploy tool.
+      - run: npm audit --omit=dev || true

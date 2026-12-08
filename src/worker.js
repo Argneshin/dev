@@ -30,6 +30,26 @@ import { restoreListDiff, restorePlanCounts } from "./restore.js";
 import { COMMIT, BUILD_TIME } from "./version.js";
 import { readDaramet, mergeDaramet } from "./daramet.js";
 import { safeEqual, basicPassword } from "./auth.js";
+import {
+  lockKey,
+  lockTtl,
+  acquireDecision,
+  releaseDecision,
+  verifyDecision,
+  nextFence,
+  addToBucket,
+  pruneEvents,
+  eventSeen,
+  isDay,
+  utcDay,
+  LockTimeoutError,
+  LockLostError,
+  DEFAULT_LOCK_TTL_MS,
+  DEFAULT_LOCK_WAIT_MS
+} from "./lock.js";
+import { readLimitedText, readLimitedJson, maxDepth, jsonBytes, BodyTooLargeError, BodyInvalidError } from "./http.js";
+import { NOWPAYMENTS_MAX_BODY, NOWPAYMENTS_SIGNATURE, nowPaymentsDecision, canonicalVariants } from "./payments.js";
+import { LockDO } from "./lockdo.js";
 
 // ── settings ──
 var SOCIAL = SITE.social || {};
@@ -171,7 +191,13 @@ var worker_default = {
     }
     if (path === "/api/network/ipinfo") return handleIpInfo(request, url);
     if (path === "/api/network/checkhost") return handleCheckHost(request, url);
-    if (path === "/api/nowpayments-ipn" && request.method === "POST") return handleNowPaymentsIpn(request, env, ctx);
+    if (path === "/api/nowpayments-ipn") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
+      // Its own budget, counted across isolates: a webhook flood cannot spend the
+      // public API allowance and a retry burst from the gateway is still allowed.
+      if (await overLimit(request, env, "ipn", 120, 6e4)) return tooMany();
+      return handleNowPaymentsIpn(request, env, ctx);
+    }
     if (path === "/api/donate-stats") {
       if (request.method === "GET") return withRate(await handleGetDonateStats(request, env, ctx), request, 90, 6e4);
       return new Response("Method not allowed", { status: 405, headers: { allow: "GET" } });
@@ -270,7 +296,7 @@ var worker_default = {
     if (path === "/admin/content.json") return handleContentExport(request, env);
     if (path === "/admin/content") return new Response(null, { status: 301, headers: { location: "/admin", "cache-control": "no-store" } });
     if (path === "/api/content" && request.method === "POST") return handleContentPost(request, env, ctx);
-    if (path === "/mcp" || path === "/mcp/") return handleMcp(request, url);
+    if (path === "/mcp" || path === "/mcp/") return handleMcp(request, url, env);
     if (path === "/mcp/server-card" || path === "/.well-known/mcp/server-card.json") return handleMcpServerCard(url);
     if (path === "/.well-known/mcp.json") return handleMcpDiscovery(url);
     if (path === "/.well-known/ard.json") return handleArd(url);
@@ -1180,58 +1206,114 @@ async function memo(key, ttlMs, fn) {
 function withTimeout(p, ms) {
   return Promise.race([p, new Promise((resolve) => setTimeout(() => resolve(void 0), ms))]);
 }
-// Cross-isolate lock for the read-modify-write lists (guestbook, snake).
-// The in-isolate Map below is only a fallback for environments where the
-// Durable Object binding is not present (e.g. unit tests); the real lock is
-// the `LOCK_DO` Durable Object, whose single instance serialises writers
-// across every isolate, so concurrent posts can no longer drop each other.
+// Cross-isolate lock for the read-modify-write lists (guestbook, snake, orders,
+// crypto accounting). The lock record, its lease and its fencing counter live in
+// the LOCK_DO Durable Object's persistent storage: an evicted isolate or a
+// crashed request cannot leave a resource locked forever, the lease expires, and
+// a holder that lost its lease cannot write because `lock.assert()` re-checks
+// owner, fence and lease immediately before the write.
+//
+// The in-isolate queue below is used only when the binding is absent (unit tests
+// and local runs without Durable Objects). It serialises one isolate and cannot
+// fence a stale writer; that limitation is documented in
+// docs/concurrency-and-locking.md.
 var kvLocks = new Map();
-async function withKvLock(env, key, fn) {
+var LOCK_DO_NAME = "global";
+function lockStub(env) {
   const ns = env && env.LOCK_DO;
-  if (ns) {
-    try {
-      const id = ns.idFromName("global");
-      const stub = ns.get(id);
-      const acqRes = await stub.fetch("https://lock/acquire", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key: String(key || "global") })
-      });
-      if (acqRes.ok) {
-        const { token } = await acqRes.json();
+  if (!ns || typeof ns.idFromName !== "function" || typeof ns.get !== "function") return null;
+  return ns.get(ns.idFromName(LOCK_DO_NAME));
+}
+async function lockCall(stub, path, payload) {
+  const res = await stub.fetch("https://lock" + path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload || {})
+  });
+  if (!res.ok && res.status !== 409) throw new Error("lock service status " + res.status);
+  return await res.json();
+}
+async function lockVerify(stub, key, token, fence) {
+  try {
+    return await lockCall(stub, "/verify", { key, token, fence });
+  } catch (e) {
+    return { ok: false, reason: "lock service unreachable" };
+  }
+}
+async function withKvLock(env, key, fn) {
+  const name = lockKey(key);
+  const stub = lockStub(env);
+  if (stub) {
+    const started = Date.now();
+    for (;;) {
+      let got = null;
+      try {
+        got = await lockCall(stub, "/acquire", { key: name, ttlMs: DEFAULT_LOCK_TTL_MS });
+      } catch (e) {
+        got = null;
+      }
+      if (got && got.ok && got.token) {
+        const token = got.token, fence = got.fence;
+        const handle = {
+          key: name,
+          token,
+          fence,
+          assert: async () => {
+            const r = await lockVerify(stub, name, token, fence);
+            if (!r.ok) throw new LockLostError(name, r.reason);
+            return true;
+          }
+        };
         try {
-          return await fn();
+          return await fn(handle);
         } finally {
           try {
-            await stub.fetch("https://lock/release", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ token })
-            });
+            await lockCall(stub, "/release", { key: name, token });
           } catch (e) {
+            // The lease expires on its own; a failed release cannot block the
+            // resource forever, so the primary result must not be replaced by
+            // a release error. The next holder waits at most one TTL.
           }
         }
       }
-    } catch (e) {
+      const wait = Math.max(25, Math.min(250, Number(got && got.retryAfterMs) || 50));
+      if (Date.now() - started + wait >= DEFAULT_LOCK_WAIT_MS) {
+        throw new LockTimeoutError(name, Date.now() - started);
+      }
+      await new Promise((r) => setTimeout(r, wait));
     }
   }
-  // Fallback: in-isolate queue (single isolate only).
-  const tail = kvLocks.get(key) || Promise.resolve();
+  // Fallback: one isolate only, no fencing.
+  const tail = kvLocks.get(name) || Promise.resolve();
   let release;
   const mine = new Promise((r) => { release = r; });
   const chained = tail.then(() => mine).catch(() => mine);
-  kvLocks.set(key, chained);
-  await tail.catch(() => null);
+  kvLocks.set(name, chained);
+  let timer = null;
+  const timeout = new Promise((r) => { timer = setTimeout(() => r("timeout"), DEFAULT_LOCK_WAIT_MS); });
+  const waited = await Promise.race([tail.catch(() => null).then(() => "ok"), timeout]);
+  if (timer) clearTimeout(timer);
+  if (waited === "timeout") {
+    release();
+    if (kvLocks.get(name) === chained) kvLocks.delete(name);
+    throw new LockTimeoutError(name, DEFAULT_LOCK_WAIT_MS);
+  }
   try {
-    return await fn();
+    return await fn({ key: name, token: "", fence: 0, assert: async () => true });
   } finally {
     release();
-    if (kvLocks.get(key) === chained) kvLocks.delete(key);
+    if (kvLocks.get(name) === chained) kvLocks.delete(name);
   }
 }
 var limitStore = new Map();
+// Cloudflare sets `cf-connecting-ip` itself, so it cannot be spoofed by the
+// client. `x-forwarded-for` is deliberately not read: it is caller-controlled.
 function clientIp(request) {
-  return request.headers.get("cf-connecting-ip") || "unknown";
+  const cf = request.headers.get("cf-connecting-ip");
+  if (cf && cf.trim()) return cf.trim().slice(0, 64);
+  const real = request.headers.get("x-real-ip");
+  if (real && real.trim()) return real.trim().slice(0, 64);
+  return "unknown";
 }
 function hitLimit(request, bucket, max, windowMs) {
   const now = Date.now(), key = bucket + "|" + clientIp(request);
@@ -1266,13 +1348,37 @@ function withRate(res, request, limit, windowMs) {
   copy.headers.set("x-api-version", "1");
   return copy;
 }
+// Buckets that guard money, credentials or expensive work also count in the
+// Durable Object, so the limit holds across every isolate instead of resetting
+// with each cold start. High-volume analytics buckets stay local on purpose: a
+// DO round trip per page view would cost more than it protects.
+var DO_RATE_BUCKETS = ["admin", "hook", "ipn", "mcp", "gb", "snstart", "snpost", "net"];
+async function edgeLimit(env, request, bucket, max, windowMs) {
+  const stub = lockStub(env);
+  if (!stub) return false;
+  // Without a real client address every caller would share one counter (local
+  // dev, tests). Production is behind Cloudflare, which always sets
+  // `cf-connecting-ip`, so the shared bucket only exists off the edge.
+  if (clientIp(request) === "unknown") return false;
+  try {
+    const r = await lockCall(stub, "/rate/hit", { bucket, id: clientIp(request), max, windowMs });
+    return !!(r && r.over);
+  } catch (e) {
+    // Availability first: the local counter above still applies, and a failing
+    // limiter must not take /admin down for its owner.
+    console.error(JSON.stringify({ event: "rate.backend_error", bucket, message: String(e && e.message || e).slice(0, 200) }));
+    return false;
+  }
+}
 async function overLimit(request, env, bucket, max, windowMs) {
   if (hitLimit(request, bucket, max, windowMs)) return true;
+  if (DO_RATE_BUCKETS.indexOf(bucket) !== -1 && await edgeLimit(env, request, bucket, max, windowMs)) return true;
   if (env.RATE_LIMITER && typeof env.RATE_LIMITER.limit === "function") {
     try {
       const r = await env.RATE_LIMITER.limit({ key: clientIp(request) });
       if (!r.success) return true;
     } catch (e) {
+      console.error(JSON.stringify({ event: "rate.edge_error", bucket, message: String(e && e.message || e).slice(0, 200) }));
     }
   }
   return false;
@@ -1725,9 +1831,10 @@ async function handleSnake(request, env, ctx, url) {
   if (!env.STATS_KV) return plainJson({ error: "KV not configured" }, 500);
   let body;
   try {
-    body = await request.json();
+    body = await readLimitedJson(request, 4 * 1024);
   } catch (e) {
-    return plainJson({ error: "bad json" }, 400);
+    const tooLarge = e instanceof BodyTooLargeError;
+    return plainJson({ error: tooLarge ? "body too large" : "bad json" }, tooLarge ? 413 : 400);
   }
   const sid = String(body.sid || "");
   const parts = sid.split(".");
@@ -1743,7 +1850,7 @@ async function handleSnake(request, env, ctx, url) {
   const lower = name.toLowerCase();
   // One writer at a time per isolate, and the board is re-read inside the lock
   // so a concurrent submission cannot drop another player's score.
-  const stored = await withKvLock(env, "snake", async () => {
+  const stored = await withKvLock(env, "snake", async (lock) => {
     const rec = await loadSnake(env);
     if (rec.ids.indexOf(sid) !== -1) return { duplicate: true };
     rec.ids = rec.ids.concat(sid).slice(-200);
@@ -1758,6 +1865,7 @@ async function handleSnake(request, env, ctx, url) {
     } else rec.board.push({ name, score, ts: now });
     rec.board.sort((a, b) => b.score - a.score || a.ts - b.ts);
     rec.board = rec.board.slice(0, 20);
+    await lock.assert();
     await env.STATS_KV.put(SNAKE_KEY, JSON.stringify(rec));
     memoStore.delete("snake");
     return { duplicate: false, rec, prevTop };
@@ -2160,28 +2268,100 @@ function mergeExtras(data, o) {
 function todayUtc() {
   return new Date().toISOString().slice(0, 10);
 }
-async function ledgerAdd(env, amount, day) {
-  if (!env.STATS_KV || !amount) return;
-  try {
-    const l = await env.STATS_KV.get(LEDGER_KEY, "json") || {};
-    const d = day || todayUtc();
-    l[d] = l[d] || { s: 0, n: 0 };
-    l[d].s = Math.max(0, l[d].s + amount);
-    l[d].n = Math.max(0, l[d].n + (amount > 0 ? 1 : -1));
-    const keys = Object.keys(l).sort();
-    while (keys.length > 60) delete l[keys.shift()];
-    await env.STATS_KV.put(LEDGER_KEY, JSON.stringify(l));
-  } catch (e) {
+// ---------- financial event ledger ----------
+// Money totals used to be a plain KV read-modify-write: two concurrent
+// donations read the same value and the slower write erased one of them. The
+// day buckets now live in Durable Object storage, which is serialised and
+// durable, and each event carries an id so a provider retry cannot count twice.
+// The old KV value is read once into the Durable Object (never overwritten) so
+// existing totals stay intact; see docs/payment-integrity.md.
+class LedgerError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "LedgerError";
   }
 }
+var ledgerSeedDone = false;
+async function ledgerEnsureSeeded(env) {
+  if (ledgerSeedDone) return;
+  const stub = lockStub(env);
+  if (!stub) return;
+  let days = {};
+  try {
+    const legacy = (await env.STATS_KV.get(LEDGER_KEY, "json")) || {};
+    for (const k of Object.keys(legacy)) {
+      if (!isDay(k)) continue;
+      days[k] = { s: Math.max(0, Number(legacy[k] && legacy[k].s) || 0), n: Math.max(0, Number(legacy[k] && legacy[k].n) || 0) };
+    }
+  } catch (e) {
+    // A failed legacy read must not block new events: seeding is best effort and
+    // the KV value is left untouched for a later attempt.
+    console.error(JSON.stringify({ event: "ledger.seed_read_failed", message: String(e && e.message || e).slice(0, 200) }));
+  }
+  await lockCall(stub, "/ledger/seed", { days });
+  ledgerSeedDone = true;
+}
+async function ledgerAdd(env, amount, day, eventId) {
+  if (!env || !env.STATS_KV) throw new LedgerError("storage not configured");
+  const a = Number(amount);
+  const d = isDay(day) ? String(day) : todayUtc();
+  if (!Number.isFinite(a) || a === 0) return { ok: true, skipped: true };
+  const stub = lockStub(env);
+  if (stub) {
+    await ledgerEnsureSeeded(env);
+    const r = await lockCall(stub, "/ledger/add", { day: d, amount: a, id: eventId ? String(eventId).slice(0, 120) : "" });
+    if (!r || !r.ok) throw new LedgerError("ledger write rejected");
+    return r;
+  }
+  // Legacy path for environments without the binding. It is still a KV
+  // read-modify-write, so it is not used in production; an error is raised
+  // instead of being swallowed.
+  const l = (await env.STATS_KV.get(LEDGER_KEY, "json")) || {};
+  l[d] = addToBucket(l[d], a);
+  const keys = Object.keys(l).sort();
+  while (keys.length > 60) delete l[keys.shift()];
+  await env.STATS_KV.put(LEDGER_KEY, JSON.stringify(l));
+  return { ok: true, legacy: true, day: d, bucket: l[d] };
+}
 async function ledgerSum(env, days) {
-  const l = await env.STATS_KV.get(LEDGER_KEY, "json").catch(() => null) || {};
+  const list = tgDays(days);
+  const stub = lockStub(env);
+  if (stub) {
+    await ledgerEnsureSeeded(env);
+    const r = await lockCall(stub, "/ledger/sum", { days: list });
+    if (!r || !r.ok) throw new LedgerError("ledger read rejected");
+    return r.totals || { s: 0, n: 0 };
+  }
+  const l = (await env.STATS_KV.get(LEDGER_KEY, "json")) || {};
   let s = 0, n = 0;
-  for (const d of tgDays(days)) if (l[d]) {
-    s += l[d].s;
-    n += l[d].n;
+  for (const d of list) if (l[d]) {
+    s += Number(l[d].s) || 0;
+    n += Number(l[d].n) || 0;
   }
   return { s, n };
+}
+// Compares the legacy KV totals with the durable ledger. A mismatch means events
+// from before the migration were not seeded or a write failed; it is reported in
+// the admin diagnostics instead of being silently ignored.
+async function ledgerConsistency(env) {
+  const stub = lockStub(env);
+  let kv = {};
+  try {
+    kv = (await env.STATS_KV.get(LEDGER_KEY, "json")) || {};
+  } catch (e) {
+    return { ok: false, reason: "legacy read failed", kv: null, do: null };
+  }
+  if (!stub) return { ok: true, reason: "durable ledger not configured; KV only", kv, do: null };
+  const r = await lockCall(stub, "/ledger/all", {});
+  const durable = (r && r.days) || {};
+  const dates = new Set(Object.keys(kv).concat(Object.keys(durable)));
+  const diffs = [];
+  for (const d of [...dates].sort()) {
+    const a = kv[d] ? Number(kv[d].s) || 0 : 0;
+    const b = durable[d] ? Number(durable[d].s) || 0 : 0;
+    if (a !== b) diffs.push({ day: d, kv: a, durable: b });
+  }
+  return { ok: diffs.length === 0, reason: diffs.length ? "totals differ" : "consistent", diffs, kv, do: durable };
 }
 // ---------- channel announcements ----------
 function annFill(tpl, v) {
@@ -3158,7 +3338,7 @@ async function handleGetGuestbook(env, url) {
 async function handlePostGuestbook(request, env, ctx) {
   // A message is public state; a form on another origin must not write one.
   if (crossSite(request)) return new Response("Forbidden", { status: 403 });
-  if (hitLimit(request, "gb", 3, 6e5)) return tooMany();
+  if (await overLimit(request, env, "gb", 3, 6e5)) return tooMany();
   if (!env.STATS_KV) return new Response(JSON.stringify({ error: "KV not configured" }), { status: 500 });
   // Idempotency-Key: a retried POST with the same key returns the first result
   // instead of writing a second message. Keys live for 24h.
@@ -3172,17 +3352,29 @@ async function handlePostGuestbook(request, env, ctx) {
     }
   }
   try {
-    const data = await request.json();
+    let data;
+    try {
+      data = await readLimitedJson(request, 8 * 1024);
+    } catch (err) {
+      const tooLarge = err instanceof BodyTooLargeError;
+      return new Response(JSON.stringify({ error: tooLarge ? "Message too large (max 8 KB)" : "Invalid request" }), {
+        status: tooLarge ? 413 : 400,
+        headers: { "content-type": "application/json", "cache-control": "no-store" }
+      });
+    }
+    if (maxDepth(data, 6) > 6) return new Response(JSON.stringify({ error: "Invalid request" }), { status: 400 });
     let name = (data.name || "Anonymous").toString().slice(0, 30).trim();
     let text = (data.text || "").toString().slice(0, 300).trim();
     if (!text) return new Response(JSON.stringify({ error: "Message cannot be empty" }), { status: 400 });
     // Serialized inside the isolate and re-read inside the lock, so two visitors
     // posting together do not overwrite each other's message.
-    const msgId = await withKvLock(env, "gb", async () => {
+    const msgId = await withKvLock(env, "gb", async (lock) => {
       let msgs = (await env.STATS_KV.get(GUESTBOOK_KEY, "json")) || [];
       if (!Array.isArray(msgs)) msgs = [];
       const id = Date.now().toString() + Math.floor(Math.random() * 1e3);
       msgs.unshift({ id, name, text, date: new Date().toISOString() });
+      // A holder whose lease expired must not overwrite a newer write.
+      await lock.assert();
       await env.STATS_KV.put(GUESTBOOK_KEY, JSON.stringify(msgs.slice(0, 100)));
       return id;
     });
@@ -3248,21 +3440,62 @@ async function ipnLog(env, entry) {
   } catch (e) {
   }
 }
+// Rebuilds the public crypto summary from an already-durable credit. It is
+// idempotent on the provider payment id, so a retried webhook repairs a missing
+// row instead of adding the amount a second time.
+async function rememberCryptoCredit(env, credit) {
+  const id = String(credit.id || "");
+  const name = String(credit.name || "Anonymous");
+  const toman = Math.round(Number(credit.toman) || 0);
+  const usd = Number(credit.usd) || 0;
+  if (!(toman > 0)) throw new Error("refusing to record a non-positive credit");
+  return withKvLock(env, "crypto", async (lock) => {
+    const rec = (await env.STATS_KV.get(CRYPTO_KEY, "json").catch(() => null)) || {};
+    const c = {
+      total: Number(rec.total) || 0,
+      byName: rec.byName && typeof rec.byName === "object" ? rec.byName : {},
+      last: rec.last || null,
+      ids: Array.isArray(rec.ids) ? rec.ids : [],
+      items: Array.isArray(rec.items) ? rec.items : []
+    };
+    if (id && c.ids.indexOf(id) !== -1) return { duplicate: true };
+    if (id) c.ids = c.ids.concat(id).slice(-300);
+    c.total = c.total + toman;
+    c.byName[name] = (Number(c.byName[name]) || 0) + toman;
+    const names = Object.keys(c.byName);
+    if (names.length > 60) {
+      const keep = names.sort((a, b) => c.byName[b] - c.byName[a]).slice(0, 50);
+      const slim = {};
+      for (const k of keep) slim[k] = c.byName[k];
+      c.byName = slim;
+    }
+    c.last = { name, amount: toman, ts: Date.now() };
+    c.items = [{ id: "p" + id, name, amount: toman, usd, ts: Date.now(), src: "ipn" }].concat(c.items).slice(0, 40);
+    await lock.assert();
+    await env.STATS_KV.put(CRYPTO_KEY, JSON.stringify(c));
+    return { duplicate: false };
+  });
+}
 async function handleNowPaymentsIpn(request, env, ctx) {
   const secret = getEnv(env, "NOWPAYMENTS_IPN_SECRET");
   if (!secret || !env.STATS_KV) return new Response("not configured", { status: 503 });
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
   let body;
   try {
-    body = JSON.parse(await request.text());
+    body = await readLimitedJson(request, NOWPAYMENTS_MAX_BODY);
   } catch (e) {
+    const status = e instanceof BodyTooLargeError ? 413 : 400;
+    await ipnLog(env, { r: status === 413 ? "too_large" : "bad_json" });
+    return new Response(status === 413 ? "too large" : "bad json", { status });
+  }
+  if (maxDepth(body, 8) > 8) {
+    await ipnLog(env, { r: "too_deep" });
     return new Response("bad json", { status: 400 });
   }
   const given = (request.headers.get("x-nowpayments-sig") || "").trim().toLowerCase();
-  const sorted = JSON.stringify(sortKeysDeep(body));
-  const variants = [sorted, sorted.replace(/[\u007f-\uffff]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"))];
-  variants.push(variants[1].replace(/\//g, "\\/"));
+  const variants = canonicalVariants(JSON.stringify(sortKeysDeep(body)));
   let sigOk = false;
-  if (given) {
+  if (given && NOWPAYMENTS_SIGNATURE.test(given)) {
     for (const v of variants) {
       if (safeEqual(given, await hmacSha512Hex(secret, v))) { sigOk = true; break; }
     }
@@ -3275,41 +3508,63 @@ async function handleNowPaymentsIpn(request, env, ctx) {
     }
     return new Response("bad signature", { status: 401 });
   }
-  if (body.payment_status !== "finished") {
-    await ipnLog(env, { r: "ignored", id: String(body.payment_id || ""), st: String(body.payment_status || "") });
-    return json({ ok: true, ignored: body.payment_status || "unknown" }, "no-store");
+  // Every rule that decides whether this payload may be credited lives in
+  // src/payments.js: payment id shape, status, USD price currency, amount range.
+  const decision = nowPaymentsDecision(body);
+  if (decision.action === "ignore") {
+    await ipnLog(env, { r: "ignored", id: decision.id, st: decision.status });
+    return json({ ok: true, ignored: decision.status }, "no-store");
   }
-  const id = String(body.payment_id || "");
-  const usd = Number(body.actually_paid_at_fiat) > 0 ? Number(body.actually_paid_at_fiat) : String(body.price_currency || "").toLowerCase() === "usd" ? Number(body.price_amount) || 0 : 0;
-  await loadRate(env);
-  const rate = rateNow(env);
-  const name = String(body.order_description || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40) || "Anonymous";
-  if (!(usd > 0) || !(rate > 0)) {
+  if (decision.action === "reject") {
+    // A signed payload that cannot be credited is a real problem: record it and
+    // tell the owner, but answer 200 so a broken payload is not retried forever.
+    await ipnLog(env, { r: "rejected", id: decision.id || "", st: String(body.payment_status || ""), why: decision.reason });
     notifyTelegram(
       env,
       ctx,
-      "⚠️ <b>Crypto payment received but NOT added to the bar</b>\n" + (usd > 0 ? "" : "Could not work out the USD value. ") + (rate > 0 ? "" : "USD_TO_TOMAN is not set. ") + "\nPayment: " + tgEscape(id)
+      "⚠️ <b>Crypto payment NOT added to the bar</b>\n" + tgEscape(decision.reason) + "\nPayment: " + tgEscape(decision.id || "unknown")
     );
-    await ipnLog(env, { r: "no_usd", id, st: "finished" });
+    return json({ ok: true, counted: false, reason: decision.reason }, "no-store");
+  }
+  const id = decision.id, usd = decision.usd, name = decision.name;
+  await loadRate(env);
+  const rate = rateNow(env);
+  if (!(rate > 0)) {
+    notifyTelegram(
+      env,
+      ctx,
+      "⚠️ <b>Crypto payment received but NOT added to the bar</b>\nUSD_TO_TOMAN is not set.\nPayment: " + tgEscape(id)
+    );
+    await ipnLog(env, { r: "no_rate", id, st: "finished" });
     return json({ ok: true, counted: false }, "no-store");
   }
   const toman = Math.round(usd * rate);
-  const c = await env.STATS_KV.get(CRYPTO_KEY, "json").catch(() => null) || { total: 0, byName: {}, last: null, ids: [] };
-  if (id && c.ids.indexOf(id) !== -1) return json({ ok: true, duplicate: true }, "no-store");
-  if (id) c.ids = c.ids.concat(id).slice(-300);
-  c.total = (c.total || 0) + toman;
-  c.byName[name] = (c.byName[name] || 0) + toman;
-  const names = Object.keys(c.byName);
-  if (names.length > 60) {
-    const keep = names.sort((a, b) => c.byName[b] - c.byName[a]).slice(0, 50);
-    const slim = {};
-    for (const k of keep) slim[k] = c.byName[k];
-    c.byName = slim;
+  // The durable financial record is written first and carries the provider id as
+  // its event id, so two concurrent or retried notifications can never double
+  // credit. A failure here is returned as 503/500 on purpose: the provider will
+  // retry, and the retry is safe.
+  let credit;
+  try {
+    credit = await ledgerAdd(env, toman, null, "np:" + id);
+  } catch (e) {
+    await ipnLog(env, { r: "ledger_failed", id, st: "finished", usd, toman, why: String(e && e.message || e).slice(0, 120) });
+    notifyTelegram(env, ctx, "⚠️ <b>Crypto payment could not be recorded</b>\nThe ledger write failed and the provider will retry.\nPayment: " + tgEscape(id));
+    return new Response("retry", { status: 500, headers: { "cache-control": "no-store" } });
   }
-  c.last = { name, amount: toman, ts: Date.now() };
-  c.items = [{ id: "p" + id, name, amount: toman, usd, ts: Date.now(), src: "ipn" }].concat(c.items || []).slice(0, 40);
-  await env.STATS_KV.put(CRYPTO_KEY, JSON.stringify(c));
-  await ledgerAdd(env, toman);
+  try {
+    await rememberCryptoCredit(env, { id, name, toman, usd });
+  } catch (e) {
+    // The money is already durable; the bar is only a view of it. Ask for a
+    // retry so the view is repaired, without crediting again.
+    await ipnLog(env, { r: "view_failed", id, usd, toman });
+    console.error(JSON.stringify({ event: "ipn.view_failed", message: String(e && e.message || e).slice(0, 200) }));
+    return new Response("retry", { status: 500, headers: { "cache-control": "no-store" } });
+  }
+  donateMem = null;
+  if (credit && credit.duplicate) {
+    await ipnLog(env, { r: "duplicate", id, st: "finished" });
+    return json({ ok: true, duplicate: true }, "no-store");
+  }
   ctx.waitUntil(announceDonation(env, ctx, { name, amount: toman, crypto: true }).catch(() => {
   }));
   await ipnLog(env, { r: "counted", id, st: "finished", usd, toman });
@@ -5257,11 +5512,16 @@ async function noapayTransition(env, ref, to, patch) {
   // Two callbacks for the same order used to read the record and write it back
   // independently, so a slower "cancelled" could overwrite a "paid". The lock
   // makes the read-transition-write one step per order.
-  return withKvLock(env, "noapay-order:" + ref, async () => {
+  return withKvLock(env, "noapay-order:" + ref, async (lock) => {
     const current = await noapayGetOrder(env, ref);
     if (!current) return { ok: false, changed: false, order: null, reason: "order not found" };
     const res = applyTransition(current, to, patch);
-    if (res.ok && res.changed) await noapayPutOrder(env, res.order);
+    if (res.ok && res.changed) {
+      // Guard the write itself, not just the read: a holder whose lease expired
+      // while waiting must not overwrite a newer state (for example "paid").
+      await lock.assert();
+      await noapayPutOrder(env, res.order);
+    }
     return res;
   });
 }
@@ -5413,9 +5673,13 @@ async function handleNoaPayWebhook(request, env) {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const cfg = await noapayConfig(env);
   const secret = cfg.webhookSecret || "";
-  const raw = await request.arrayBuffer();
-  const buf = new Uint8Array(raw);
-  const text = new TextDecoder().decode(buf);
+  let text;
+  try {
+    text = await readLimitedText(request, 32 * 1024);
+  } catch (e) {
+    const tooLarge = e instanceof BodyTooLargeError;
+    return new Response(tooLarge ? "too large" : "bad body", { status: tooLarge ? 413 : 400 });
+  }
   const sig = request.headers.get("x-starbot-signature-v2") || "";
   const m = /^t=(\d{10}),v1=([a-f0-9]{64})$/.exec(sig);
   if (!m || !secret) return new Response("Unauthorized", { status: 401 });
@@ -7397,7 +7661,14 @@ function mcpCallTool(name, args, base) {
   }
   return null;
 }
-async function handleMcp(request, url) {
+// Body and batch limits for the MCP endpoint. The tools are read-only, but an
+// unauthenticated JSON-RPC endpoint still has to be bounded: a large batch or a
+// nested argument list is work the Worker does for free otherwise.
+const MCP_MAX_BODY = 32 * 1024;
+const MCP_MAX_BATCH = 20;
+const MCP_MAX_ARGS_BYTES = 8192;
+const MCP_MAX_METHOD = 64;
+async function handleMcp(request, url, env) {
   const base = seoBase(url);
   if (request.method === "OPTIONS") {
     return new Response(null, {
@@ -7416,17 +7687,41 @@ async function handleMcp(request, url) {
       headers: { "content-type": "application/json; charset=utf-8", allow: "POST, OPTIONS", "cache-control": "no-store" }
     });
   }
+  if (await overLimit(request, env, "mcp", 60, 6e4)) {
+    return mcpResponse({ jsonrpc: "2.0", id: null, error: { code: -32029, message: "Too many requests: 60 per minute per client. Retry after the reset." } }, 429);
+  }
   let body;
   try {
-    body = await request.json();
+    body = await readLimitedJson(request, MCP_MAX_BODY);
   } catch (e) {
-    return mcpResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error: the body is not valid JSON.", data: { expected: "a JSON-RPC 2.0 object with method, params and an optional id" } } }, 400);
+    const tooLarge = e instanceof BodyTooLargeError;
+    return mcpResponse({
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: tooLarge ? -32600 : -32700,
+        message: tooLarge ? "Request too large: the body limit is 32 KB." : "Parse error: the body is not valid JSON.",
+        data: { expected: "a JSON-RPC 2.0 object with method, params and an optional id" }
+      }
+    }, tooLarge ? 413 : 400);
+  }
+  if (maxDepth(body, 10) > 10) {
+    return mcpResponse({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: the body is nested too deeply." } }, 400);
   }
   const one = (msg) => {
     if (!msg || typeof msg !== "object" || typeof msg.method !== "string") {
       return { jsonrpc: "2.0", id: (msg && msg.id) || null, error: { code: -32600, message: "Invalid Request: expected an object with a string method." } };
     }
-    const id = Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : null;
+    const rawId = Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : null;
+    // JSON-RPC ids are a string, a number or null. Anything else is an invalid
+    // request, and echoing it back would let a caller reflect arbitrary data.
+    const id = rawId === null || typeof rawId === "string" || (typeof rawId === "number" && Number.isFinite(rawId)) ? rawId : null;
+    if (rawId !== null && id === null) {
+      return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: id must be a string, a number or null." } };
+    }
+    if (msg.method.length > MCP_MAX_METHOD) {
+      return { jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request: method name is too long." } };
+    }
     const params = msg.params && typeof msg.params === "object" ? msg.params : {};
     if (msg.method === "initialize") {
       const asked = String(params.protocolVersion || "");
@@ -7465,6 +7760,9 @@ async function handleMcp(request, url) {
         return { jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool \"" + name + "\". This server exposes: " + MCP_TOOLS.map((t) => t.name).join(", ") + ".", data: { tools: MCP_TOOLS.map((t) => t.name) } } };
       }
       const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+      if (maxDepth(args, 6) > 6 || jsonBytes(args) > MCP_MAX_ARGS_BYTES) {
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid params for " + name + ": arguments must be a shallow object under 8 KB." } };
+      }
       const required = (tool.inputSchema && tool.inputSchema.required) || [];
       const missing = required.filter((k) => args[k] === undefined || args[k] === null || args[k] === "");
       if (missing.length) {
@@ -7477,6 +7775,7 @@ async function handleMcp(request, url) {
   };
   if (Array.isArray(body)) {
     if (!body.length) return mcpResponse({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: empty batch." } }, 400);
+    if (body.length > MCP_MAX_BATCH) return mcpResponse({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: a batch may contain at most " + MCP_MAX_BATCH + " requests." } }, 413);
     const out = body.map(one).filter(Boolean);
     return mcpResponse(out.length ? out : null, out.length ? 200 : 202);
   }
@@ -8019,47 +8318,9 @@ function handleOverlay(request, url) {
     headers: { "content-type": "text/html; charset=UTF-8", "cache-control": "no-cache", "x-robots-tag": "noindex" }
   });
 }
-export class LockDO {
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-    this.tails = new Map();
-    this.releases = new Map();
-  }
-  async fetch(request) {
-    const url = new URL(request.url);
-    let body = {};
-    try {
-      body = await request.json();
-    } catch (e) {
-    }
-    const key = String((body && body.key) || "global");
-    if (url.pathname === "/acquire") {
-      const tail = this.tails.get(key) || Promise.resolve();
-      let release;
-      const mine = new Promise((r) => { release = r; });
-      const chained = tail.then(() => mine).catch(() => mine);
-      this.tails.set(key, chained);
-      await tail.catch(() => null);
-      const token = crypto.randomUUID();
-      this.releases.set(token, release);
-      return new Response(JSON.stringify({ token }), { headers: { "content-type": "application/json" } });
-    }
-    if (url.pathname === "/release") {
-      const token = String((body && body.token) || "");
-      const release = this.releases.get(token);
-      if (release) {
-        release();
-        this.releases.delete(token);
-      }
-      // Clean up the tail chain when nothing is waiting.
-      if (this.tails.get(key) && this.releases.size === 0) this.tails.delete(key);
-      return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
-    }
-    return new Response("not found", { status: 404 });
-  }
-}
+
 
 export {
-  worker_default as default
+  worker_default as default,
+  LockDO
 };
