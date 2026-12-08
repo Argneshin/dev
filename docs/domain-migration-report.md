@@ -1,8 +1,9 @@
 # Domain migration report — arshia.rrast.ir → dev.rrast.ir
 
 Date: 2026-12-08. Commit: `7439752` (feature) and `202d6c6` (version stamp), both on `main`.
-Runtime: Cloudflare Worker `aslicode`, deployed also as `dev` (the Worker both custom
-domains are attached to).
+Runtime: Cloudflare Worker `dev` (the Worker both custom domains are attached to). The same
+code was also deployed under the old name `aslicode` on that day; that script no longer exists,
+see §11.
 
 ## 1. Summary
 
@@ -24,7 +25,7 @@ third-party URL was changed.
 | Previous primary | `https://arshia.rrast.ir` |
 | New primary | `https://dev.rrast.ir` |
 | Old host role | 301 redirect to the same path and query on the new host |
-| Worker | `aslicode` (also deployed as `dev`) |
+| Worker | `dev` (both custom domains attached) |
 | Bindings (unchanged) | `STATS_KV` (namespace `186081d6…9228`), `LOCK_DO` (`LockDO`), cron `* * * * *` |
 
 ## 3. Files changed
@@ -179,6 +180,12 @@ a clean server and 21/21 passed. That was a test-environment fault, not a code c
 Deployed: Worker `aslicode` version `cbac10f0-a302-4543-9e2b-e5b75efdfce7`, Worker `dev`
 version `0ee50782-20b0-410b-bf44-e34355817a77`. `/healthz` on both custom domains reports
 commit `7439752d6192ae0b822c019a443b4619ae97b22b`.
+
+**Correction (2026-12-08, later that day):** the `aslicode` script is gone from the account
+(`workers/scripts/aslicode` → `404`) and only `dev` remains, holding `dev.rrast.ir` and
+`arshia.rrast.ir`. `wrangler.jsonc` was aligned to `"name": "dev"` so a plain deploy updates
+the live site instead of creating an orphan Worker. Data contracts (`BACKUP_APP`, webhook salt,
+KV ids) are unchanged. See [production-readiness-report.md](production-readiness-report.md).
 
 New host — `https://dev.rrast.ir`:
 

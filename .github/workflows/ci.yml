@@ -71,7 +71,27 @@ jobs:
           done
           echo "the local Worker did not start"; tail -50 /tmp/dev.log; exit 1
       - run: npm run test:integration
-      - run: node tests/ipn.local.mjs
+      - name: Restart the Worker with fresh state before the IPN suite
+        # The integration suite spends the shared /admin rate limit (45 password
+        # guesses against a 40-per-minute budget), so the IPN suite's own admin
+        # checks would answer 429 on the same state. The counter lives in the
+        # Durable Object, i.e. inside .wrangler/state, so a reset is required.
+        run: |
+          PID=$(ss -ltnp | grep ':3001' | sed -E 's/.*pid=([0-9]+).*/\1/' | head -1)
+          if [ -n "$PID" ]; then kill "$PID"; fi
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:3001/healthz || break
+            sleep 1
+          done
+          rm -rf .wrangler/state
+          npm run test:seed
+          nohup npx wrangler dev --port 3001 --ip 127.0.0.1 --persist-to .wrangler/state >> /tmp/dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            sleep 1
+            if curl -fsS -o /dev/null http://127.0.0.1:3001/healthz; then exit 0; fi
+          done
+          echo "the local Worker did not restart"; tail -50 /tmp/dev.log; exit 1
+      - run: npm run test:ipn
       - name: Show the server log on failure
         if: failure()
         run: tail -100 /tmp/dev.log

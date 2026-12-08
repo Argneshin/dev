@@ -79,6 +79,9 @@ test("the Daramet card cannot echo a stale account name from the embed", () => {
 
 test("production identifiers that hold state are preserved", () => {
   assert.match(backup, /BACKUP_APP = "aslicode"/, "backup app id is a file-format contract; do not rename it");
-  assert.match(wrangler, /"name":\s*"aslicode"/, "the deployed Worker name and its URL must not be renamed");
+  // The Worker name must match the Worker that actually owns the custom domains
+  // (`dev`). The old `aslicode` script no longer exists, so deploying under that
+  // name would create a second Worker and leave the live site on the old build.
+  assert.match(wrangler, /"name":\s*"dev"/, "the Worker name must stay the one that owns the custom domains");
   assert.match(wrangler, /"binding":\s*"STATS_KV"/, "the KV binding is referenced by the worker and must stay");
 });

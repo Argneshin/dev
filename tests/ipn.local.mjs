@@ -131,6 +131,13 @@ check("a replayed payment is not counted twice", replay.status === 200 && replay
 const admin = await fetch(BASE + "/admin?tab=payments&lang=en", { headers: { authorization: AUTH } });
 const panel = await admin.text();
 check("the admin payments tab renders for an authenticated owner", admin.status === 200, String(admin.status));
+if (admin.status === 429) {
+  console.error(
+    "\n429 on /admin: the shared admin rate limit (40/min per IP) is already spent, usually by an\n" +
+      "earlier integration run on the same Durable Object state. Restart the Worker with a fresh\n" +
+      "state (rm -rf .wrangler/state && npm run test:seed) before running this suite.\n",
+  );
+}
 check("the panel lists the accepted payment id and currency", panel.includes("444 · USD"), "444 · USD");
 check("the panel lists the rejected EUR payment with its reason", panel.includes("111 · EUR") && panel.includes("price currency EUR is not USD"), "EUR reason");
 check("the panel lists the malformed payment id as rejected", panel.includes("malformed payment id"), "malformed reason");

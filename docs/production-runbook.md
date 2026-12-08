@@ -27,9 +27,15 @@ NoaPay is **not** configured through secrets: `apiKey` and `webhookSecret` live 
 KV under `noapay:v1` and are edited from `/admin` (masked, never echoed). Set
 them before taking payments.
 
-Compatibility identifiers that must never be renamed: `aslicode` Worker name,
-`STATS_KV`, `BACKUP_APP`, `:aslicode-webhook` bot signing salt, `noapay:*` and
-`content:*` KV keys, and the NoaPay webhook URL.
+Compatibility identifiers that must never be renamed: `STATS_KV`, `BACKUP_APP`
+(the value is `aslicode`), the `:aslicode-webhook` bot signing salt, `noapay:*`
+and `content:*` KV keys, and the NoaPay webhook URL.
+
+One Worker serves the site: `dev`, and it owns **both** custom domains —
+`dev.rrast.ir` (primary) and `arshia.rrast.ir` (legacy, `301` → primary). The old
+`aslicode` script no longer exists, so `wrangler.jsonc` names `dev` and a plain
+`npx wrangler deploy` updates production. Details in
+[deployment.md](deployment.md#hosts-and-workers--read-before-every-deploy).
 
 ## 2. Pre-deploy checklist
 
@@ -50,7 +56,10 @@ BASE=http://127.0.0.1:3002 node tests/integration.local.mjs
 npx wrangler deploy
 ```
 
-After deploy, verify on the deployed origin:
+After deploy, verify on the primary host: `dev` is the Worker behind
+`dev.rrast.ir` **and** `arshia.rrast.ir`, so one deploy covers both.
+- `https://dev.rrast.ir/healthz?cb=<random>` reports the commit just deployed.
+- `https://arshia.rrast.ir/` answers `301` to the matching `https://dev.rrast.ir/…` URL.
 - `/`, `/about`, `/pricing`, `/shop` return 200.
 - `/stats` and `/admin/guestbook` require Basic auth.
 - `/api/telegram-setup` rejects GET (405).

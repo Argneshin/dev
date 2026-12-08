@@ -26,6 +26,43 @@ A single Durable Object (`LOCK_DO`, class `LockDO`) is used as a cross-isolate l
 
 `wrangler secret put <NAME>` or the dashboard; never commit `.dev.vars`.
 
+## Hosts and Workers — read before every deploy
+
+One Worker serves the site: **`dev`**, and it owns **both** custom domains.
+
+| Worker | Custom domains |
+|---|---|
+| `dev` | `dev.rrast.ir` (primary), `arshia.rrast.ir` (legacy, `301` → primary) |
+
+`aslicode` is the pre-migration name. That script no longer exists in the account
+(`GET /accounts/<account>/workers/scripts/aslicode` → `404`), so it must not be deployed to:
+wrangler would create a fresh, domain-less Worker and the live site would keep the old build —
+exactly the "old version stayed on the main site" failure. `wrangler.jsonc` therefore says
+`"name": "dev"`, and a plain deploy is the correct deploy:
+
+```
+npx wrangler deploy
+```
+
+Verify on the primary host, not on `*.workers.dev`:
+
+```
+curl -s "https://dev.rrast.ir/healthz?cb=$RANDOM"
+```
+
+The `commit` in the answer must be the commit you just deployed. `arshia.rrast.ir` is served by
+the same Worker (and `301`s navigations to the primary host), so nothing can stay behind on the
+old domain.
+
+Settings from before the rename stay exactly as they are, because none of them depend on the
+Worker name: the `STATS_KV` namespace is bound by id, `LOCK_DO` carries its migration tag, and the
+backup `app: "aslicode"` value, the `:aslicode-webhook` salt and the `noapay:*` / `content:*` KV
+keys are stored data. Renaming the deployment target touches no data.
+
+The old-host redirect (`arshia.rrast.ir` → `dev.rrast.ir`, `GET`/`HEAD` only, `301`) lives in
+`src/domain.js` and runs inside the Worker, so it ships with the same deploy and needs no
+Cloudflare redirect rule.
+
 ## Local run (for the integration tests in this repo)
 
 ```
@@ -51,12 +88,12 @@ Then `node tests/integration.local.mjs` (expects `BASE=http://127.0.0.1:3001`).
 
 ## Migration
 
-- The deployed Worker is still named `aslicode` in `wrangler.jsonc` on purpose:
-  renaming it creates a different `*.workers.dev` address and a new Worker, so
-  the owner has to decide when to move. The KV binding (`STATS_KV`), the
-  `aslicode` `app` value in backup files, the `:aslicode-webhook` bot signing
-  salt, the `noapay:*` and `content:*` KV keys and the NoaPay webhook URL are
-  data/integration contracts and must not be renamed by a branding change.
+- The Worker is `dev` in `wrangler.jsonc` and in the Cloudflare account; it owns both
+  custom domains. `aslicode` was the name before the move and the script no longer exists, so it
+  is only mentioned as a data contract now: the KV binding (`STATS_KV`), the `aslicode` `app`
+  value in backup files, the `:aslicode-webhook` bot signing salt, the `noapay:*` and `content:*`
+  KV keys and the NoaPay webhook URL are data/integration contracts and must not be renamed by
+  a branding change.
   Visible identity (page text, footer, terminal, backup file names, MCP/ARD
   identifiers) is `DevParsi` / `Argneshin`.
 - No breaking migration is required: old `noapay:orders` is still read and
@@ -70,21 +107,40 @@ Then `node tests/integration.local.mjs` (expects `BASE=http://127.0.0.1:3001`).
 1. `npm run check` (must print `OK`).
 2. `npm test` (63 unit tests, including branding, translation and auth coverage).
 3. `npm run test:seed`, start the local Worker as above, then `npm run test:integration` (70 checks).
-4. `npx wrangler deploy`.
-5. Smoke-test the production routes listed in [production-test-report.md](production-test-report.md).
-6. Check the Cloudflare dashboard for the Cron trigger and the KV namespace.
+4. `npx wrangler deploy` — this targets `dev`, the Worker behind both custom domains (see
+   [Hosts and Workers](#hosts-and-workers--read-before-every-deploy)). Never deploy to
+   `aslicode`: that script does not exist any more, so wrangler would create a new Worker and the
+   live site would keep the previous version.
+5. Confirm the new version is live on the primary host:
+   `curl -s "https://dev.rrast.ir/healthz?cb=$RANDOM"` must report the commit you just deployed.
+6. Smoke-test the production routes listed in [production-test-report.md](production-test-report.md)
+   on `https://dev.rrast.ir`, and check that `https://arshia.rrast.ir/` answers `301` to it.
+7. Check the Cloudflare dashboard for the Cron trigger and the KV namespace.
 
 ## Rollback
 
-- Code: `git revert <sha>` then `npx wrangler deploy`.
+- Code: `git revert <sha>`, then `npx wrangler deploy` (Worker `dev`) and re-check `/healthz`.
 - Data: restore the pre-restore snapshot or the last Telegram backup.
 - Never delete the KV namespace; data lives there.
 
 ## Status in this environment
 
-**BLOCKED.** `wrangler whoami` reports "not authenticated" and there is no
-`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` in the environment, so no
-deploy was attempted and no production data was read or changed. All work is
-committed on `main`-compatible local branches and ready for the owner to deploy.
-See [production-test-report.md](production-test-report.md) for the full BLOCKED
-list.
+Deploys are run from this workspace with `CLOUDFLARE_API_TOKEN` (scope: Workers
+scripts). `npx wrangler deploy` targets `dev` and was verified on
+`https://dev.rrast.ir`, see [production-readiness-report.md](production-readiness-report.md).
+
+The token cannot read DNS (zone API answers `Authentication error`), so the host
+→ Worker mapping above comes from the Workers custom-domain list, not from the
+DNS records; adding or moving a custom domain still has to be done in the
+Cloudflare dashboard.
+
+Production carries one secret, `STATS_PASSWORD` (value not readable through the
+API, so it can only be confirmed as present). `/admin` and `/stats` therefore
+answer `401` to anonymous requests — which is the intended boundary. Absent:
+`NOWPAYMENTS_IPN_SECRET`, `USD_TO_TOMAN`, `TELEGRAM_BOT_TOKEN`,
+`TELEGRAM_CHAT_ID`. While they are unset, `POST /api/nowpayments-ipn` answers
+`503` and Telegram notifications are skipped. That is a configuration gap, not a
+deploy problem; see [production-readiness-report.md](production-readiness-report.md)
+for the exact owner actions.
+See [production-test-report.md](production-test-report.md) for older BLOCKED
+items.

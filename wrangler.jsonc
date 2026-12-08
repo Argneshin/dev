@@ -1,7 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Worker name: also the first part of your free address (NAME.ACCOUNT.workers.dev)
-  "name": "aslicode",
+  // Worker name: also the first part of your free address (NAME.ACCOUNT.workers.dev).
+  // This is the Worker that holds both custom domains (dev.rrast.ir and
+  // arshia.rrast.ir). Keep it equal to the deployed Worker, otherwise a plain
+  // `wrangler deploy` creates a new Worker and the live site keeps the old build.
+  "name": "dev",
   "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
   // Keep variables that were set in the Cloudflare dashboard
