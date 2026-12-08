@@ -34,7 +34,7 @@ test("zero donations stay zero and never become a completed campaign", async () 
   assert.equal(data.current, 0);
   assert.equal(data.count, 0);
   assert.equal(data.percent, 0);
-  assert.equal(data.goal, 500000);
+  assert.equal(data.goal, 900000);
 });
 
 test("missing fields are read as zero instead of inventing numbers", async () => {

@@ -5,7 +5,7 @@ description: How the shop on dev.rrast.ir works (products created in the admin p
 
 # Shop — products, invoices and custom amounts
 
-The shop lives at `https://dev.rrast.ir/shop`. A plain-language summary of what is free, what is paid and how payment works is at `https://dev.rrast.ir/pricing` (`/pricing.md`). Products are created by the site
+The shop lives at `https://dev.rrast.ir/shop`. A plain-language summary of what is free, what is paid and how payment works is now part of the shop page at `https://dev.rrast.ir/shop`. Products are created by the site
 owner in `/admin` (not scraped from a third party) and each one has a price in Toman,
 an optional description and its own list of checkout fields.
 

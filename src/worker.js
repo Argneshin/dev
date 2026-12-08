@@ -258,12 +258,12 @@ var worker_default = {
     if (path === "/feeds/schema.jsonl") return handleSchemaFeed(url);
     if (path === "/llms.txt") return handleLlms(url);
     if (path === "/index.md" || path === "/llms.md") return handleMarkdownHome(request, url);
-    if (path === "/about" || path === "/contact" || path === "/privacy" || path === "/pricing") {
+    if (path === "/about" || path === "/contact" || path === "/privacy") {
       if (wantsMarkdown(request)) return handleProseMarkdown(url, path.slice(1));
       return handleProsePage(url, path.slice(1));
     }
-    if (path === "/about.md" || path === "/contact.md" || path === "/privacy.md" || path === "/pricing.md") return handleProseMarkdown(url, path.slice(1, -3));
-    if (path === "/about/llms.txt" || path === "/contact/llms.txt" || path === "/privacy/llms.txt" || path === "/pricing/llms.txt") return handleSectionLlms(url, path.split("/")[1]);
+    if (path === "/about.md" || path === "/contact.md" || path === "/privacy.md") return handleProseMarkdown(url, path.slice(1, -3));
+    if (path === "/about/llms.txt" || path === "/contact/llms.txt" || path === "/privacy/llms.txt") return handleSectionLlms(url, path.split("/")[1]);
     if (path === "/projects") return handleProjectsPage(request, url, env);
     if (path === "/blog") return handleBlogPage(request, url, env);
     if (path === "/shop") return handleShopPage(request, url, env);
@@ -3864,7 +3864,7 @@ async function handleSitemap(url, env) {
   const base = seoBase(url);
   const day = SEO_UPDATED || new Date().toISOString().slice(0, 10);
   const pages = LANGS.map((l) => ({ l, href: base + (l === DEFAULT_LANG ? "/" : "/?lang=" + l) }));
-  const prose = ["about", "projects", "blog", "shop", "entities", "developers", "pricing", "contact", "privacy"];
+  const prose = ["about", "projects", "blog", "shop", "entities", "developers", "contact", "privacy"];
   const proseUrls = [];
   for (const slug of prose) {
     for (const l of LANGS) {
@@ -3917,7 +3917,7 @@ function handleLlms(url) {
   for (const p of LANGS) out += "- [" + (p === "fa" ? fa + " — Persian" : en + " — English") + "](" + base + (p === DEFAULT_LANG ? "/" : "/?lang=" + p) + ")\n";
   out += "\n## When to use this\n\n";
   out += "Use this site when the question is about " + en + " (" + SITE.name + ") himself: who he is, what he works with, or how to reach him. It is the primary source for his official links.\n\n";
-  out += "Do not use it for a phone number or a support contract: none are published, and it speaks only for " + en + ", not for other members of the Argneshin team. Published prices are at " + base + "/pricing.\n\n";
+  out += "Do not use it for a phone number or a support contract: none are published, and it speaks only for " + en + ", not for other members of the Argneshin team. Published prices are at " + base + "/shop.\n\n";
   out += "## Reading it\n\n";
   out += "- The whole page as markdown: " + base + "/index.md (also " + base + "/llms.md)\n";
   out += "- Send `Accept: text/markdown` to any page on this site and you get markdown instead of HTML.\n";
@@ -3928,7 +3928,7 @@ function handleLlms(url) {
   out += "- OpenAPI 3.1: " + base + "/openapi.json; API catalog (RFC 9727): " + base + "/.well-known/api-catalog; agent skills: " + base + "/.well-known/agent-skills/index.json\n";
   out += "- Natural-language search (NLWeb v0.55): POST " + base + "/ask with {\"query\":{\"text\":\"…\"}}; add prefer.streaming for Server-Sent Events.\n";
   out += "\n## Sections\n\n";
-  for (const k of ["about", "pricing", "contact", "privacy"]) out += "- [" + escHtml(tr(PAGES[k].title, "en")) + "](" + base + "/" + k + "/llms.txt) — section index; page: " + base + "/" + k + ", markdown: " + base + "/" + k + ".md\n";
+  for (const k of ["about", "contact", "privacy"]) out += "- [" + escHtml(tr(PAGES[k].title, "en")) + "](" + base + "/" + k + "/llms.txt) — section index; page: " + base + "/" + k + ", markdown: " + base + "/" + k + ".md\n";
   out += "\n## Work and writing\n\n";
   out += "- Projects: " + base + "/projects (markdown: " + base + "/projects.md)\n";
   out += "- Blog: " + base + "/blog (markdown: " + base + "/blog.md, feed: " + base + "/blog/feed.xml)\n";
@@ -3940,7 +3940,7 @@ function handleLlms(url) {
 // ── agent surfaces: markdown twins, trust-anchor pages and the ARD catalog ──
 // AI agents read markdown faster than HTML, and they check /about, /contact and
 // /privacy before they trust a site. Everything below is server-rendered: no JS.
-var MD_TWINS = { "/about": 1, "/contact": 1, "/privacy": 1, "/pricing": 1, "/entities": 1, "/shop": 1 };
+var MD_TWINS = { "/about": 1, "/contact": 1, "/privacy": 1, "/entities": 1, "/shop": 1 };
 // Only the agents that fetch a page *for a person* get markdown by default;
 // the crawlers (GPTBot, ClaudeBot, ...) keep getting HTML for their index.
 var MD_UA = /(chatgpt-user|claude-user|perplexity-user)/i;
@@ -4033,33 +4033,26 @@ var PAGES = {
         "The support button goes to daramet.com and external links go to their own sites; those sites have their own privacy policies."
       ]
     }
-  },
-  pricing: {
-    nav: { fa: "قیمت‌ها", en: "Pricing" },
-    title: { fa: "قیمت‌ها — عرشیا محبی (DevParsi)", en: "Pricing — Arshia Mohebi (DevParsi)" },
-    desc: {
-      fa: "قیمت محصولات فروشگاه و فروشگاه دارمت، به‌همراه پرداخت مبلغ دلخواه؛ بدون اشتراک، بدون کلید API و بدون هزینهٔ پنهان.",
-      en: "Prices for the shop and the Daramet shop, plus custom-amount payment; no subscription, no API key, no hidden fees."
-    },
-    body: {
-      fa: [
-        "این سایت اشتراک، پلن و هزینهٔ ماهانه ندارد. همهٔ صفحه‌ها و APIهای عمومی رایگان‌اند و نه کلید می‌خواهند نه ثبت‌نام.",
-        "فروشگاه — محصولات این سایت: هر محصول را مدیر سایت با نام، توضیح، قیمت به تومان و فیلدهای خرید خودش می‌سازد. دو حالت پرداخت دارد: ساخت فاکتور امن NoaPay با فرم همین صفحه، یا هدایت مستقیم به صفحهٔ پرداخت محصول در فروشگاه دیگر. هیچ محصولی از سایت دیگری خوانده یا کپی نمی‌شود.",
-        "فروشگاه دارمت: محصولات دارمت در صفحهٔ https://daramet.com/DevParsi/products است و خرید و پرداخت همان‌جا انجام می‌شود؛ این سایت چیزی به قیمت اضافه نمی‌کند.",
-        "پرداخت مبلغ دلخواه: دکمهٔ گوشهٔ صفحهٔ فروشگاه را می‌زنید، مبلغ را خودتان انتخاب می‌کنید (حداقل ۱٬۰۰۰ تومان) و فیلدهایی را که مدیر سایت تعیین کرده پر می‌کنید. این سایت کارمزد اضافه‌ای نمی‌گیرد؛ کارمزد احتمالی مربوط به خود درگاه است.",
-        "حمایت: دکمهٔ حمایت اختیاری است و مبلغ را خودتان انتخاب می‌کنید. پیشرفت هدف از دارمت خوانده می‌شود و در صفحهٔ اصلی نشان داده می‌شود.",
-        "کار سفارشی: قیمت پروژهٔ اختصاصی به دامنهٔ کار بستگی دارد؛ از تلگرام یا ایمیل توضیح بدهید تا برآورد بگیرید."
-      ],
-      en: [
-        "This site has no subscription, plan or monthly fee. Every page and every public API is free, with no key and no signup.",
-        "Shop — products on this site: the owner creates each product with its name, description, price in Toman and its own checkout fields. It has two payment modes: a secure NoaPay invoice built from this page, or a direct redirect to that product's payment page on another store. No product is read or copied from another site.",
-        "Daramet shop: Daramet products live at https://daramet.com/DevParsi/products, where checkout and payment happen; this site adds nothing to the price.",
-        "Custom amount: use the corner button on the shop page, choose the amount (minimum 1,000 Toman) and fill in the fields the owner defined. This site takes no extra fee; any fee belongs to the payment provider.",
-        "Support: the support button is optional and you choose the amount. Progress is read from Daramet and shown on the home page.",
-        "Custom work: the price of a dedicated project depends on its scope; describe it on Telegram or by email for an estimate."
-      ]
-    }
   }
+};
+// Pricing prose kept for the shop page's pricing section (moved out of /pricing).
+var PRICING_NOTES = {
+  fa: [
+    "این سایت اشتراک، پلن و هزینهٔ ماهانه ندارد. همهٔ صفحه‌ها و APIهای عمومی رایگان‌اند و نه کلید می‌خواهند نه ثبت‌نام.",
+    "فروشگاه — محصولات این سایت: هر محصول را مدیر سایت با نام، توضیح، قیمت به تومان و فیلدهای خرید خودش می‌سازد. دو حالت پرداخت دارد: ساخت فاکتور امن NoaPay با فرم همین صفحه، یا هدایت مستقیم به صفحهٔ پرداخت محصول در فروشگاه دیگر. هیچ محصولی از سایت دیگری خوانده یا کپی نمی‌شود.",
+    "فروشگاه دارمت: محصولات دارمت در صفحهٔ https://daramet.com/DevParsi/products است و خرید و پرداخت همان‌جا انجام می‌شود؛ این سایت چیزی به قیمت اضافه نمی‌کند.",
+    "پرداخت مبلغ دلخواه: دکمهٔ گوشهٔ صفحهٔ فروشگاه را می‌زنید، مبلغ را خودتان انتخاب می‌کنید (حداقل ۱٬۰۰۰ تومان) و فیلدهایی را که مدیر سایت تعیین کرده پر می‌کنید. این سایت کارمزد اضافه‌ای نمی‌گیرد؛ کارمزد احتمالی مربوط به خود درگاه است.",
+    "حمایت: دکمهٔ حمایت اختیاری است و مبلغ را خودتان انتخاب می‌کنید. پیشرفت هدف از دارمت خوانده می‌شود و در صفحهٔ اصلی نشان داده می‌شود.",
+    "کار سفارشی: قیمت پروژهٔ اختصاصی به دامنهٔ کار بستگی دارد؛ از تلگرام یا ایمیل توضیح بدهید تا برآورد بگیرید."
+  ],
+  en: [
+    "This site has no subscription, plan or monthly fee. Every page and every public API is free, with no key and no signup.",
+    "Shop — products on this site: the owner creates each product with its name, description, price in Toman and its own checkout fields. It has two payment modes: a secure NoaPay invoice built from this page, or a direct redirect to that product's payment page on another store. No product is read or copied from another site.",
+    "Daramet shop: Daramet products live at https://daramet.com/DevParsi/products, where checkout and payment happen; this site adds nothing to the price.",
+    "Custom amount: use the corner button on the shop page, choose the amount (minimum 1,000 Toman) and fill in the fields the owner defined. This site takes no extra fee; any fee belongs to the payment provider.",
+    "Support: the support button is optional and you choose the amount. Progress is read from Daramet and shown on the home page.",
+    "Custom work: the price of a dedicated project depends on its scope; describe it on Telegram or by email for an estimate."
+  ]
 };
 // The home page gets these from public/style.css; the server-rendered pages do
 // not load that file, so the skip link and the motion setting live here too.
@@ -4523,7 +4516,6 @@ var NAV_LABELS = {
   blog: { fa: "نوشته‌ها", en: "Blog" },
   shop: { fa: "فروشگاه", en: "Shop" },
   entities: { fa: "موجودیت‌ها", en: "Entities" },
-  pricing: { fa: "قیمت‌ها", en: "Pricing" },
   contact: { fa: "تماس", en: "Contact" },
   privacy: { fa: "حریم خصوصی", en: "Privacy" }
 };
@@ -5124,10 +5116,7 @@ async function handleShopPage(request, url, env) {
     "DevParsi digital products and services priced in Toman; pay securely with an invoice or open the product's own store page."
   );
   let body = achInline();
-  const pricingUrl = base + "/pricing" + (lang === DEFAULT_LANG ? "" : "?lang=" + lang);
-  body += '<p class="shop-pricing"><a href="' + escHtml(pricingUrl) + '">' +
-    escHtml(S("همهٔ قیمت‌ها در یک صفحه", "All prices on one page")) +
-    ' <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>';
+  const pricingNotesHtml = PRICING_NOTES[lang].map((t) => "<p>" + escHtml(t) + "</p>").join("\n");
   if (error) {
     const msg = {
       field: S("یکی از فیلدهای اجباری خالی است یا مقدارش معتبر نیست.", "A required field is empty or has an invalid value."),
@@ -5197,8 +5186,7 @@ async function handleShopPage(request, url, env) {
         '<p>' + escHtml(S("محصولات تازه به‌زودی اینجا نمایش داده می‌شوند.", "New products will appear here soon.")) + "</p>";
     }
     body += '<p class="np-actions"><a class="act" href="' + escHtml(DM_LINK ? DM_LINK + "/products" : "") + '" target="_blank" rel="noopener">' +
-      escHtml(S("دیدن محصولات در دارمت (سایت جدا)", "View products on Daramet (separate site)")) + "</a>" +
-      '<a class="act shop-alt" href="' + escHtml(pricingUrl) + '">' + escHtml(S("قیمت‌ها در این سایت", "Prices on this site")) + "</a></p>" +
+      escHtml(S("دیدن محصولات در دارمت (سایت جدا)", "View products on Daramet (separate site)")) + "</a></p>" +
       "</section>";
   }
   if (products.length) {
@@ -5206,6 +5194,7 @@ async function handleShopPage(request, url, env) {
       escHtml(S("محصولات بیشتر در فروشگاه دارمت (سایت جدا) ←", "More products on the Daramet shop (separate site) →")) + "</a></p>" +
       '<p class="muted small">' + escHtml(S("پرداخت و پشتیبانی سفارش‌های دارمت در خود دارمت انجام می‌شود.", "Daramet orders and their support are handled on Daramet.")) + "</p>";
   }
+  body += '<section class="shop-pricing-section" aria-labelledby="shopPricing"><h2 id="shopPricing">' + escHtml(S("قیمت‌ها و پرداخت", "Pricing and payment")) + '</h2>' + pricingHtml(base, lang, pricingNotesHtml) + '</section>';
   body += achUnlockInline("shop1-open");
   if (shop.custom.enabled) {
     const cTitle = tr(shop.custom.title, lang) || S("پرداخت مبلغ دلخواه", "Pay any amount");
@@ -6346,7 +6335,7 @@ async function handleAdminContent(request, env) {
   const today = new Date().toISOString().slice(0, 10);
   const todayViews = Object.keys((clicks.days && clicks.days[today]) || {}).filter((k) => k === "page" || k.indexOf("u:") === 0).reduce((n, k) => n + (clicks.days[today][k] || 0), 0);
   const dm = DM_ON ? await darametStats() : null;
-  const goal = dm && dm.goal > 0 ? dm.goal : DONATE.goal || 0;
+  const goal = DONATE.goal || (dm && dm.goal > 0 ? dm.goal : 0);
   const current = dm ? dm.total : 0;
   const pct = goal > 0 ? Math.max(0, Math.min(100, Math.round(current / goal * 1000) / 10)) : 0;
   const tabLink = (id, label, count) => '<a href="' + admUrl(id, lang) + '"' + (id === tab ? ' aria-current="true"' : "") + ">" + escHtml(label) + (count != null ? ' <span class="n">' + count + "</span>" : "") + "</a>";
@@ -8145,7 +8134,8 @@ async function fetchYouTube(env) {
 }
 async function fetchYouTubeApi(key) {
   const res = await fetch(
-    "https://www.googleapis.com/youtube/v3/channels?part=statistics&forHandle=" + encodeURIComponent(YOUTUBE_HANDLE) + "&key=" + encodeURIComponent(key)
+    "https://www.googleapis.com/youtube/v3/channels?part=statistics&forHandle=" + encodeURIComponent(YOUTUBE_HANDLE) + "&key=" + encodeURIComponent(key),
+    { signal: AbortSignal.timeout(8e3) }
   );
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -8162,7 +8152,8 @@ async function fetchYouTubeScrape() {
       "User-Agent": UA,
       "Accept-Language": "en-US,en;q=0.9",
       "Cookie": "CONSENT=YES+1; SOCS=CAI"
-    }
+    },
+    signal: AbortSignal.timeout(8e3)
   });
   if (!res.ok) throw new Error("HTTP " + res.status);
   const html = await res.text();
@@ -8194,7 +8185,7 @@ async function fetchGitHubApi(env) {
   for (let page = 1; page <= 10; page++) {
     const res = await fetch(
       "https://api.github.com/users/" + GITHUB_USER + "/repos?per_page=100&type=owner&page=" + page,
-      { headers }
+      { headers, signal: AbortSignal.timeout(8e3) }
     );
     if (!res.ok) throw new Error("HTTP " + res.status);
     const repos = await res.json();
@@ -8253,7 +8244,7 @@ async function fetchGitHubScrape() {
   for (let page = 1; page <= 10; page++) {
     const res = await fetch(
       "https://github.com/" + GITHUB_USER + "?tab=repositories&type=source&page=" + page,
-      { headers: { "User-Agent": UA } }
+      { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(8e3) }
     );
     if (!res.ok) throw new Error("HTTP " + res.status);
     const html = await res.text();
@@ -8384,9 +8375,10 @@ async function fetchLatestVideosRss() {
   });
 }
 async function fetchTelegram() {
-  const res = await fetch("https://t.me/" + TELEGRAM_CHANNEL, {
-    headers: { "User-Agent": "Mozilla/5.0" }
-  });
+    const res = await fetch(
+    "https://t.me/" + TELEGRAM_CHANNEL,
+    { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8e3) }
+  );
   if (!res.ok) throw new Error("Telegram fetch error");
   const html = await res.text();
   const match = html.match(/(\d[\d\s]*)\s*(members|subscribers)/i);
@@ -8400,7 +8392,8 @@ function cleanTgText(h) {
 }
 async function fetchTelegramPosts() {
   const res = await fetch("https://t.me/s/" + TELEGRAM_POSTS_CHANNEL, {
-    headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" }
+    headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+    signal: AbortSignal.timeout(8e3)
   });
   if (!res.ok) throw new Error("HTTP " + res.status);
   const html = await res.text();

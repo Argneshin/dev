@@ -47,7 +47,7 @@ export default {
     // the keyword list, and the visible "about" text below.
     names: NAME_SPELLINGS,
     keywords: ALL_KEYWORDS.slice(0, 320),
-    sameAs: ["https://github.com/DevParsi", "https://github.com/Argneshin", "https://t.me/Dev_Parsi", "https://instagram.com/DevParsi"],
+    sameAs: ["https://t.me/Dev_Parsi", "https://instagram.com/DevParsi"],
     // Public source repo of this site. Linked from /about, /llms.txt and the agent
     // instructions so coding agents can find AGENTS.md and the plugin manifest.
     repo: "https://github.com/Argneshin/dev",
@@ -158,7 +158,7 @@ export default {
     telegramPosts: "", // channel whose latest message is shown on the site (disabled)
     youtube: "", //        hidden
     instagram: "DevParsi",
-    github: "DevParsi", //          personal GitHub
+    github: "", //          personal GitHub (hidden)
     featuredRepo: "" //       one of your GitHub repositories to show as a card, "" to hide it
   },
 

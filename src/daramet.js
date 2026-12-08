@@ -93,7 +93,10 @@ export function mergeDaramet(dm, prev, o) {
   const p = prev && typeof prev === "object" ? prev : {};
   const count = dm ? dm.count : int(p.count);
   const total = dm ? dm.total : int(p.total);
-  const goal = (dm && dm.goal > 0 ? dm.goal : int(p.goal)) || int(o.fallbackGoal);
+  // The displayed goal is the site's configured goal (site.config donate.goal),
+  // not Daramet's campaign goal. Daramet only supplies the raised total.
+  const configuredGoal = int(o.fallbackGoal);
+  const goal = configuredGoal > 0 ? configuredGoal : ((dm && dm.goal > 0 ? dm.goal : int(p.goal)) || 0);
   const percent = goal > 0 ? Math.max(0, Math.min(100, Math.round(total / goal * 1000) / 10)) : 0;
   return {
     title: (dm && dm.title) || p.title || o.fallbackTitle || "",

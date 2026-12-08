@@ -295,6 +295,7 @@
   function renderPosts(){
     var box = document.getElementById('posts');
     var list = document.getElementById('plist');
+    if (!box || !list){ return; }
     if (!posts.length){ box.hidden = true; return; }
     list.innerHTML = '';
     for (var i = 0; i < posts.length; i++){

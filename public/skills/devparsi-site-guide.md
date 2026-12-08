@@ -40,7 +40,7 @@ curl -s https://dev.rrast.ir/mcp \
 - `https://dev.rrast.ir/index.md` — the whole site as one markdown file.
 - `https://dev.rrast.ir/llms.txt` — file map for agents.
 - `https://dev.rrast.ir/sitemap.xml` — every indexable URL.
-- `https://dev.rrast.ir/pricing` (or `/pricing.md`) — what is free, what is paid and how payment works.
+- `https://dev.rrast.ir/shop` — what is free, what is paid and how payment works (pricing section).
 - `https://dev.rrast.ir/openapi.json` — OpenAPI 3.1 for the public HTTP endpoints.
 
 ## Rules
