@@ -29,6 +29,6 @@ Initial production release of the DevParsi link page on Cloudflare Workers.
 
 ### Provenance
 
-- Source HEAD at release: `8975bdbefb554e0a8161e7b16843385490dbb8ab`.
+- Source HEAD at release: `c219fb7a772f4cc02679c1f0197132efbb0a7363` (tag `v1.0.0`).
 - Production Worker version: `b0e9c185-3e12-4f42-be3f-4fef67b7254c`.
 - CI: https://github.com/Argneshin/dev/actions/runs/48061400999 (all jobs success).
